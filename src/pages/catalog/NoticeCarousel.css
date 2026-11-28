@@ -1,0 +1,158 @@
+/* ── Notice carousel ──────────────────────────────────────────────────────── */
+
+.notice-carousel {
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 14px 0 6px;
+}
+
+.notice-carousel-viewport {
+  position: relative;
+}
+
+.notice-carousel-track {
+  display: flex;
+  overflow-x: auto;
+  overflow-anchor: none;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  will-change: scroll-position;
+  contain: layout style;
+}
+
+.notice-carousel-track::-webkit-scrollbar {
+  display: none;
+}
+
+/* Generous top/bottom slide padding keeps overhanging stickers (washi tape,
+   candy cane, snow cap, drop shadows, and slight card tilt) unclipped inside
+   the horizontal scroll container. */
+.notice-carousel-slide {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 16px 20px;
+  contain: layout style;
+  transform: translateZ(0);
+}
+
+.notice-carousel-arrow {
+  display: none;
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 2;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-full);
+  border: 2.5px solid var(--p3);
+  background: var(--color-surface);
+  color: var(--pink-700);
+  box-shadow: 0 3px 0 var(--p2);
+  cursor: pointer;
+  place-items: center;
+  transition:
+    transform var(--duration-fast) var(--ease-spring),
+    border-color var(--duration-fast),
+    box-shadow var(--duration-fast);
+}
+
+.notice-carousel-arrow--prev {
+  left: 8px;
+}
+
+.notice-carousel-arrow--next {
+  right: 8px;
+}
+
+.notice-carousel-arrow:hover {
+  transform: scale(1.08);
+  border-color: var(--p4);
+  box-shadow: 0 4px 0 var(--p3);
+}
+
+.notice-carousel-arrow:active {
+  transform: scale(0.95);
+}
+
+.notice-carousel-arrow:focus-visible,
+.notice-carousel-dot:focus-visible {
+  outline: 2.5px solid var(--p5);
+  outline-offset: 2px;
+}
+
+.notice-carousel-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.notice-carousel-dot {
+  position: relative;
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--p3);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition:
+    width var(--duration-normal) var(--ease-spring),
+    background-color var(--duration-fast),
+    border-color var(--duration-fast);
+}
+
+/* Expand touch target without inflating border-box bounds */
+.notice-carousel-dot::before {
+  content: '';
+  position: absolute;
+  inset: -7px -5px;
+}
+
+.notice-carousel-dot[aria-current='true'] {
+  width: 28px;
+  background: var(--p5);
+  border-color: var(--p5);
+}
+
+.notice-carousel-dot--xmas[aria-current='true'] {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--xmas-red) 0 5px,
+    var(--xmas-snow) 5px 10px
+  );
+  border-color: var(--xmas-red);
+}
+
+@media (min-width: 768px) {
+  .notice-carousel {
+    padding: 20px 0 8px;
+  }
+
+  .notice-carousel-slide {
+    padding: 28px 60px 20px;
+  }
+
+  .notice-carousel-arrow {
+    display: grid;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice-carousel-track {
+    scroll-behavior: auto;
+  }
+
+  .notice-carousel-arrow,
+  .notice-carousel-dot {
+    transition: none;
+  }
+}

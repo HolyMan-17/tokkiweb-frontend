@@ -209,15 +209,9 @@
    delivery bunny in a round badge, couriers as mini stickers and a white
    "Cobro a destino" sticker. Sits between the hero and "Todos" so the hero
    itself stays untouched. */
-.catalog-shipping-wrap {
-  width: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 26px 16px 6px;
-}
-
 .catalog-shipping {
   position: relative;
+  width: 100%;
   display: grid;
   grid-template-columns: auto 1fr;
   grid-template-areas:
@@ -1243,10 +1237,6 @@
   .hero-sub { font-size: 1rem; }
 
   /* Single row on desktop: badge · copy · postage-style stamp */
-  .catalog-shipping-wrap {
-    padding: 34px 32px 8px;
-  }
-
   .catalog-shipping {
     grid-template-columns: auto 1fr auto;
     grid-template-areas: "badge content stamp";

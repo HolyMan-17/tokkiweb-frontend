@@ -134,6 +134,21 @@ interface OrderDetail {
   created_at: string;
   items: OrderItem[];
 }
+
+interface EventSurfaces {
+  notice: boolean;
+  hero: boolean;
+}
+
+interface SiteSettings {
+  active_event: string | null;      // null or slug matching /^[a-z0-9_-]{1,32}$/
+  event_surfaces: EventSurfaces;
+}
+
+interface SiteSettingsPatch {
+  active_event?: string | null;
+  event_surfaces?: Partial<EventSurfaces>;
+}
 ```
 
 > **Note:** prices arrive as **strings** (`"49.99"`) because PostgreSQL returns `NUMERIC` as text. Treat them as currency strings in the UI; do math with numbers (e.g. `Number(x)`) and format back.
@@ -414,6 +429,60 @@ Optional query params:
 ```
 Empty result → `{ "success": true, "data": [] }`.
 `400` → validation error for invalid `sort`, `period`, or `limit`.
+
+---
+
+### 4.4 Site Settings API
+
+Persisted in `tokki_shop.site_settings` (`key TEXT PRIMARY KEY, value JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`). Powers dynamic seasonal events and storefront surface toggles controlled from `/tokki-admin/dev`.
+
+#### `GET /api/settings` — Public storefront settings
+Public endpoint (no authentication required). Queries `tokki_shop.site_settings` and merges stored keys onto safe defaults `{ active_event: null, event_surfaces: { notice: true, hero: false } }`.
+
+Response headers (`200`): `Cache-Control: public, max-age=15`
+
+`200`:
+```json
+{
+  "success": true,
+  "data": {
+    "active_event": null,
+    "event_surfaces": {
+      "notice": true,
+      "hero": false
+    }
+  }
+}
+```
+
+Frontend wrappers: `fetchSiteSettings()` and `fetchSiteSettingsWithMeta()` in `src/api/settings.ts` (30s TTL in-memory cache + in-flight request deduplication; never throws — returns defaults on failure in production, with a DEV-only `localStorage` fallback on `404` or network error).
+
+#### `PATCH /api/settings` — Update storefront settings (tech lead only)
+Protected by Clerk Bearer JWT requiring `role === 'tech'` **only** (`requireTech` middleware — `owner` and all non-`tech` roles are rejected).
+
+Response headers (`200`): `Cache-Control: no-store`
+
+Body (partial update — strict allowlist; at least one allowed top-level key required):
+```json
+{
+  "active_event": "christmas",
+  "event_surfaces": {
+    "notice": true
+  }
+}
+```
+
+**Validation & merge rules:**
+- `active_event`: `null` or string matching `/^[a-z0-9_-]{1,32}$/`.
+- `event_surfaces`: plain object with optional boolean `notice` and/or optional boolean `hero`. Updated transactionally (`BEGIN` → `SELECT ... FOR UPDATE` → merge onto existing `event_surfaces` → `ON CONFLICT (key) DO UPDATE` → `COMMIT`) so toggling one flag never wipes the other.
+- Unknown top-level keys, unknown `event_surfaces` keys, empty/non-object bodies, non-boolean surface flags, or invalid slugs are rejected with `400`.
+
+`200` → `{ "success": true, "data": { "active_event": "christmas", "event_surfaces": { "notice": true, "hero": false } } }` (full normalized `SiteSettings` object)
+`400` → `{ "success": false, "message": "..." }` (validation error)
+`401` → `{ "success": false, "message": "..." }` (missing or invalid Bearer token)
+`403` → `{ "success": false, "message": "..." }` (authenticated user lacks `tech` role, including `owner`)
+
+Frontend wrapper: `updateSiteSettings(patch, auth)` in `src/api/settings.ts` (attaches Bearer token via `auth.getToken`, invalidates and refreshes cache on success; in production, never fakes a local save and returns the failed `ApiResult` as-is).
 
 ---
 

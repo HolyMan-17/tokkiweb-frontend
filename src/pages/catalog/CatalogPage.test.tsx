@@ -18,6 +18,17 @@ vi.mock('../../api/products', () => ({
   ]),
 }));
 
+vi.mock('../../api/settings', () => {
+  const DEFAULT_SITE_SETTINGS = {
+    active_event: null,
+    event_surfaces: { notice: true, hero: false },
+  };
+  return {
+    DEFAULT_SITE_SETTINGS,
+    fetchSiteSettings: vi.fn().mockResolvedValue(DEFAULT_SITE_SETTINGS),
+  };
+});
+
 vi.mock('../../context/CartContext', () => ({
   useCart: () => ({
     items: [],
@@ -155,7 +166,7 @@ describe('CatalogPage — aviso de envíos nacionales', () => {
       </MemoryRouter>
     );
 
-    const note = await screen.findByRole('note');
+    const note = await screen.findByRole('note', { name: /Envíos nacionales/i });
     expect(note).toBeInTheDocument();
     expect(note).toHaveTextContent(/Envíos nacionales/i);
     expect(note).toHaveTextContent(/todos los días/i);
@@ -172,7 +183,7 @@ describe('CatalogPage — aviso de envíos nacionales', () => {
     );
 
     await screen.findByRole('heading', { name: 'Todos' });
-    const note = screen.getByRole('note');
+    const note = screen.getByRole('note', { name: /Envíos nacionales/i });
     const hero = document.querySelector('.catalog-hero');
     const todosSection = document.querySelector('.category-section');
 
@@ -190,7 +201,7 @@ describe('CatalogPage — aviso de envíos nacionales', () => {
       </MemoryRouter>
     );
 
-    const note = await screen.findByRole('note');
+    const note = await screen.findByRole('note', { name: /Envíos nacionales/i });
     expect(note).toHaveTextContent(
       'Envíos nacionales todos los días por ZOOM y Tealca Cobro a destino',
     );
@@ -432,7 +443,7 @@ describe('CatalogPage — category quick-jump pills', () => {
     expect(within(jumpNav).queryByRole('button', { name: 'Peluches' })).toBeNull();
     expect(within(jumpNav).queryByRole('button', { name: 'Zona KPOP' })).toBeNull();
 
-    const shippingNote = screen.getByRole('note');
+    const shippingNote = screen.getByRole('note', { name: /Envíos nacionales/i });
     const carouselsWrapper = document.querySelector('.carousels-wrapper');
     expect(carouselsWrapper).not.toBeNull();
     expect(
@@ -483,7 +494,9 @@ describe('CatalogPage — category quick-jump pills', () => {
 describe('CatalogPage — hero-first skeleton loading', () => {
   it('renderiza hero, aviso de envíos y skeletons inmediatamente mientras cargan los productos', async () => {
     const { fetchAllProducts } = await import('../../api/products');
+    const { fetchSiteSettings } = await import('../../api/settings');
     vi.mocked(fetchAllProducts).mockReturnValueOnce(new Promise(() => {}));
+    vi.mocked(fetchSiteSettings).mockReturnValueOnce(new Promise(() => {}));
 
     render(
       <MemoryRouter>
@@ -494,7 +507,8 @@ describe('CatalogPage — hero-first skeleton loading', () => {
     expect(document.querySelector('header.catalog-hero')).not.toBeNull();
     expect(document.querySelector('img.hero-logo')).not.toBeNull();
     expect(screen.getByRole('heading', { name: 'Tu tienda asiatica favorita' })).toBeInTheDocument();
-    expect(screen.getByRole('note')).toBeInTheDocument();
+    expect(screen.getByRole('note', { name: /Envíos nacionales/i })).toBeInTheDocument();
+    expect(screen.queryByRole('note', { name: /Navidad/i })).toBeNull();
 
     const busyRegion = document.querySelector('[aria-busy="true"]');
     expect(busyRegion).not.toBeNull();
@@ -516,7 +530,101 @@ describe('CatalogPage — hero-first skeleton loading', () => {
 
     expect(await screen.findByRole('button', { name: /reintentar/i })).toBeInTheDocument();
     expect(document.querySelector('header.catalog-hero')).not.toBeNull();
-    expect(screen.getByRole('note')).toBeInTheDocument();
+    expect(screen.getByRole('note', { name: /Envíos nacionales/i })).toBeInTheDocument();
+  });
+});
+
+describe('CatalogPage — carrusel de avisos', () => {
+  it('muestra solo Envíos nacionales sin aviso navideño, puntos ni flechas cuando active_event es null', async () => {
+    render(
+      <MemoryRouter>
+        <CatalogPage />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole('heading', { name: 'Todos' });
+    const region = screen.getByRole('region', { name: 'Avisos de Tokki Shop' });
+
+    expect(within(region).getByRole('note', { name: /Envíos nacionales/i })).toBeInTheDocument();
+    expect(within(region).queryByRole('note', { name: /Navidad/i })).toBeNull();
+    expect(within(region).queryByRole('button', { name: /Ver aviso:/i })).toBeNull();
+    expect(within(region).queryByRole('button', { name: 'Aviso anterior' })).toBeNull();
+    expect(within(region).queryByRole('button', { name: 'Siguiente aviso' })).toBeNull();
+  });
+
+  it('carga el aviso navideño con sus GIFs, orden y posición cuando active_event es christmas y notice está activo', async () => {
+    const { fetchSiteSettings } = await import('../../api/settings');
+    vi.mocked(fetchSiteSettings).mockResolvedValueOnce({
+      active_event: 'christmas',
+      event_surfaces: { notice: true, hero: false },
+    });
+
+    render(
+      <MemoryRouter>
+        <CatalogPage />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole('heading', { name: 'Todos' });
+    const region = screen.getByRole('region', { name: 'Avisos de Tokki Shop' });
+    const xmasNote = await within(region).findByRole('note', { name: /Navidad/i });
+    const shippingNote = within(region).getByRole('note', { name: /Envíos nacionales/i });
+    const todosSection = document.querySelector('.category-section');
+
+    expect(xmasNote).toBeInTheDocument();
+    expect(shippingNote).toBeInTheDocument();
+    expect(todosSection).not.toBeNull();
+    expect(xmasNote).toHaveTextContent(
+      '¡La navidad ha llegado a Tokki Shop! La temporada perfecta para escoger un regalo especial para tu ser querido, descubre la variedad de nuestro catálogo',
+    );
+
+    const cinnamoroll = xmasNote.querySelector('img.xmas-notice-cinnamoroll');
+    expect(cinnamoroll).not.toBeNull();
+    expect(cinnamoroll).toHaveAttribute('src', expect.stringMatching(/sanrio-cinnamoroll/));
+    expect(cinnamoroll).toHaveAttribute('alt', '');
+
+    const snowman = xmasNote.querySelector('img.xmas-notice-snowman');
+    expect(snowman).not.toBeNull();
+    expect(snowman).toHaveAttribute('src', expect.stringMatching(/snowman/));
+    expect(snowman).toHaveAttribute('alt', '');
+
+    const candyCane = xmasNote.querySelector('img.xmas-notice-cane');
+    expect(candyCane).not.toBeNull();
+    expect(candyCane).toHaveAttribute('src', expect.stringMatching(/candy-cane/));
+    expect(candyCane).toHaveAttribute('alt', '');
+
+    const snowflakes = xmasNote.querySelectorAll('img.xmas-notice-flake-icon');
+    expect(snowflakes).toHaveLength(2);
+    for (const flake of snowflakes) {
+      expect(flake).toHaveAttribute('src', expect.stringMatching(/snowflake/));
+      expect(flake).toHaveAttribute('alt', '');
+    }
+
+    expect(xmasNote.compareDocumentPosition(shippingNote) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(region.compareDocumentPosition(todosSection!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('muestra solo Envíos nacionales cuando active_event es christmas pero event_surfaces.notice es false', async () => {
+    const { fetchSiteSettings } = await import('../../api/settings');
+    vi.mocked(fetchSiteSettings).mockResolvedValueOnce({
+      active_event: 'christmas',
+      event_surfaces: { notice: false, hero: false },
+    });
+
+    render(
+      <MemoryRouter>
+        <CatalogPage />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole('heading', { name: 'Todos' });
+    const region = screen.getByRole('region', { name: 'Avisos de Tokki Shop' });
+
+    expect(within(region).getByRole('note', { name: /Envíos nacionales/i })).toBeInTheDocument();
+    expect(within(region).queryByRole('note', { name: /Navidad/i })).toBeNull();
+    expect(within(region).queryByRole('button', { name: /Ver aviso:/i })).toBeNull();
+    expect(within(region).queryByRole('button', { name: 'Aviso anterior' })).toBeNull();
+    expect(within(region).queryByRole('button', { name: 'Siguiente aviso' })).toBeNull();
   });
 });
 

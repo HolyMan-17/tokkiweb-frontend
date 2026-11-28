@@ -71,7 +71,9 @@ src/
 │   ├── catalogCache.ts    # 60s TTL + in-flight request deduplication for catalog
 │   ├── productDetail.ts   # Single-product lookup (GET /products/:id) + cache fallback
 │   ├── products.ts        # Product catalog & gallery API
-│   └── orders.ts          # Orders & checkout API
+│   ├── orders.ts          # Orders & checkout API
+│   └── settings.ts        # Public GET + tech-only PATCH /api/settings (30s TTL cache,
+│                          #   in-flight dedupe, dev-only localStorage fallback)
 ├── assets/                # Brand avif/webp/gif icons (hopping_bunny, cherry_blossom,
 │                          #   category icons, logos, etc.)
 ├── components/
@@ -87,6 +89,8 @@ src/
 │                          #   formatPrice(), formatDate()
 ├── context/CartContext.tsx # React Context cart (add/update/remove/clear),
 │                          #   persisted to localStorage
+├── events/                # Declarative seasonal event registry (types.ts, registry.ts)
+│                          #   with lazy-loaded notice/hero surfaces
 ├── lib/
 │   ├── auth.ts            # ADMIN_PATH (/tokki-admin), roles, Clerk config
 │   └── routes.ts          # ROUTES + ADMIN_ROUTES — single source of truth
@@ -95,7 +99,9 @@ src/
 │                          #   products/orders talk straight to the API
 ├── pages/
 │   ├── catalog/           # CatalogPage (standalone, full-bleed carousels,
-│   │                      #   animated hero bg, brand logo + gifs)
+│   │                      #   animated hero bg, brand logo + gifs),
+│   │                      #   NoticeCarousel (+CSS), ChristmasNotice (+CSS),
+│   │                      #   CategoryJumpBar (+CSS)
 │   ├── category/          # CategoryPage (standalone, product grid) +
 │   │                      #   CategoryPage.css = shared browse styles
 │   │                      #   (search/sort/stock/grid) reused by AllProductsPage
@@ -113,10 +119,10 @@ src/
 │       │   └── create/    # AdminCreateOrderPage, AdminProductPicker (POS order creator)
 │       ├── products/      # ProductManagementPage (CRUD modal + filters),
 │       │                  #   ProductImagesUploader + useProductGallery
-│       ├── devtools/      # DevToolsPage (tech role only)
+│       ├── devtools/      # DevToolsPage (tech role only — seasonal event controls + app status)
 │       └── signin/        # AdminSignInPage (Clerk, branded)
 ├── types/index.ts         # Product, OrderSummary, OrderDetail, CartItem,
-│                          #   CheckoutPayload, ApiResponse<T>
+│                          #   CheckoutPayload, SiteSettings, EventSurfaces, ApiResponse<T>
 ├── index.css              # Design system: tokens, reset, button/card/form/
 │                          #   badge systems, animations, skeleton loader
 ├── main.tsx               # React root + font imports + font preloading
@@ -170,7 +176,7 @@ src/
 
 ### Current State (backend wired)
 
-Products AND orders are live from the backend API. Each domain has a thin client mirroring the contract 1:1 — `src/api/products.ts`, `src/api/orders.ts` — built on `api()` (`src/api/client.ts`, `ApiResult<T>` union). Admin mutations attach a Clerk Bearer token via `getAdminToken` (AdminAuthContext). Pages load through `useAsync` + thrown-error loaders (`fetchAllProducts`, `fetchOrderSummaries`, `fetchOrderDetail`, `fetchOrderReceipt`) and render `<LoadingSpinner>` / `<ErrorState>` / NotFoundError states.
+Products, orders, AND site settings are live from the backend API. Each domain has a thin client mirroring the contract 1:1 — `src/api/products.ts`, `src/api/orders.ts`, `src/api/settings.ts` — built on `api()` (`src/api/client.ts`, `ApiResult<T>` union). Admin mutations attach a Clerk Bearer token via `getAdminToken` (AdminAuthContext). Pages load through `useAsync` + thrown-error loaders (`fetchAllProducts`, `fetchOrderSummaries`, `fetchOrderDetail`, `fetchOrderReceipt`) and render `<LoadingSpinner>` / `<ErrorState>` / NotFoundError states.
 
 - **Checkout Submission:** POSTs `CreateOrderPayload` / `CheckoutPayload` (client info with mandatory cédula `V-12345678`, `delivery_type`, `payment_method`, `items`), re-validates cart stock against the live catalog before submitting (blocking `<StockNotice>` review), and navigates to `/confirmation/:orderToken` using the unguessable `order_token` UUID returned by `POST /orders`.
 - **Order Confirmation:** Reads `orderToken` from route params and loads receipt via `fetchOrderReceipt(orderToken)` (`GET /api/orders/receipt/:token`, public/unauthenticated), supporting page refresh and fallback router state.
@@ -185,8 +191,35 @@ Products AND orders are live from the backend API. Each domain has a thin client
 - **Product Image Gallery (storefront):** `<ProductGallery>` (`src/components/ui/ProductGallery.tsx`, helper `galleryUtils.ts`) renders a swipeable scroll-snap carousel from `product.product_image_urls` (max 5; index 0 = cover / Portada) on the product detail page, with a counter badge (`1 / 3`), controls that auto-hide after a few seconds and reappear on tap/scroll, desktop prev/next arrows, and a floating frosted thumbnails pill tracking the active slide (`aria-current`). Products without a gallery fall back to the single legacy `product_image_url` (or the initial-letter placeholder). On desktop the gallery is NEVER sticky/pinned — `.product-image-container` in `src/pages/product/ProductDetailPage.css` uses `max-height: calc(100dvh - var(--nav-height) - 150px)` (no `position: sticky`) so the gallery stays top-aligned with the info column and can never overflow the viewport bottom; a Playwright regression test (`e2e/product-gallery.spec.ts`) asserts ≤2px alignment and no viewport overflow. Unit tests in `ProductGallery.test.tsx`.
 - **Product Image Pipeline (admin, multi-image):** `ProductImagesUploader` (`src/pages/admin/products/ProductImagesUploader.tsx`) accepts up to `MAX_PRODUCT_IMAGES = 5` files per picker (JPG/PNG/WEBP pre-check, ≤5 MB each), then compresses each via `compressImage(file)` (`src/utils/compressImage.ts`): files ≤1 MB pass through untouched; larger files are canvas-downscaled to ≤1600 px and re-encoded as WebP q0.82 (JPEG fallback where WebP encoding is unsupported; one extra pass at q0.7 if still >1.5 MB; never throws — falls back to the original file). Previews use `URL.createObjectURL` (revoked on remove/discard and on modal unmount). The uploader is a carousel with a "Portada" cover badge, per-image Portada/Quitar actions, and a floating "+" button; upload orchestration lives in `useProductGallery.ts` — on save, a sequential queue uploads each file with one automatic retry after `RETRY_DELAY_MS` (1200 ms), then `reorderProductImages` syncs the final order. In `ProductFormModal`, an upload failure after the product row was committed keeps the modal open with a `role="alert"` recovery block ("Reintentar" / "Continuar sin ellas"); re-submitting Guardar in that state retries only the unfinished images (`savedProductIdRef` prevents duplicate product creation). The old single-image `ProductImageUploader` component was deleted. **Deploy note:** the SPA calls the API same-origin (`/api`), so the nginx server block serving the site must set `client_max_body_size 6M;` (nginx's 1 MB default 413s bigger uploads before Node sees them — Nov 2026 incident).
 - **Product Gallery API:** `src/api/products.ts` mirrors the backend contract v0.10.0 §1.6–1.9 — `addProductImage` (multipart `POST /products/:id/images`, field `image`; the backend 409s beyond 5 images), `removeProductImageByUrl` (`DELETE /products/:id/images?url=` — removing the cover promotes the next image), and `reorderProductImages` (`PUT /products/:id/images/order`, body `{ urls }` must match the current set exactly; first URL = cover). The legacy single-image endpoints remain as compat wrappers (`uploadProductImage` / `removeProductImage` on `.../image`).
-- **Category Quick-Jump Bar (`CategoryJumpBar`):** `src/pages/catalog/CategoryJumpBar.tsx` + `CategoryJumpBar.css` renders a full-bleed pill strip (`width: 100%`, matching `.carousel-track`) between `<ShippingNotice />` and the carousels whenever ≥2 categories are active. Centers pills when they fit; when overflowing, flanks the track with disabled-aware flex prev/next arrow buttons (`≥768px`, never overlapping pill text) and applies soft `mask-image` edge fades (`--fade-left`, `--fade-right`, `--fade-both`).
+- **Notice Carousel (`NoticeCarousel` & `ChristmasNotice`):** `src/pages/catalog/NoticeCarousel.tsx` + `NoticeCarousel.css` wraps storefront notices in a horizontal scroll-snap carousel with pagination dots (generalized `NoticeSlide.variant?: string` → `.notice-carousel-dot--<variant>`), desktop prev/next arrows (`≥768px`), and 7 s autoplay (paused on hover, keyboard `:focus-visible`, or active touch and resuming on release; disabled under `prefers-reduced-motion: reduce`). `CatalogPage.tsx` reads live `SiteSettings` in parallel via `fetchSiteSettings()` (`active_event: null` by default → renders only `ShippingNotice` / `Envíos nacionales` without dots or arrows until activated in `/tokki-admin/dev`), and lazy-loads seasonal notice components (such as `ChristmasNotice`, frosted icy snow card with `--xmas-*` tokens in `src/index.css`) strictly through `SEASONAL_EVENTS` in `src/events/registry.ts` inside `<Suspense fallback={null}>` (0 KB downloaded when inactive).
+- **Tech Lead Dev Tools (`/tokki-admin/dev`):** `DevToolsPage` (`src/pages/admin/devtools/DevToolsPage.tsx`, guarded by `<RequireRole roles={['tech']}>`) renders the **"Eventos de Temporada"** control card powered by `SEASONAL_EVENT_LIST`, `fetchSiteSettingsWithMeta({ useCache: false })`, and `updateSiteSettings` (`PATCH /api/settings`, Clerk Bearer token with `tech` role), with optimistic toggling, error rollback, and an amber banner when running against the dev-only local fallback.
+- **Category Quick-Jump Bar (`CategoryJumpBar`):** `src/pages/catalog/CategoryJumpBar.tsx` + `CategoryJumpBar.css` renders a full-bleed pill strip (`width: 100%`, matching `.carousel-track`) between `<NoticeCarousel />` and the carousels whenever ≥2 categories are active. Centers pills when they fit; when overflowing, flanks the track with disabled-aware flex prev/next arrow buttons (`≥768px`, never overlapping pill text) and applies soft `mask-image` edge fades (`--fade-left`, `--fade-right`, `--fade-both`).
 - **Scroll Memory (`ScrollMemory`):** `src/components/ScrollMemory.tsx` + `src/store/scrollMemory.ts` keeps per-route vertical scroll offsets strictly **in memory** during the active SPA session so back navigations (`<Link>`, `navigate(-1)`, browser Back) return where the user left off (with async layout clamping/re-application). Full page refreshes/reloads unmount `<ScrollMemory />`, clear any legacy `tokki_scroll_positions_v1` `sessionStorage` entry via `clearPersistedScrollMap()`, and start cleanly at `y = 0`.
+
+### Seasonal Events & Feature Flags (`src/events/` + `/tokki-admin/dev`)
+
+Storefront seasonal themes and surfaces are toggled dynamically from `/tokki-admin/dev` (tech lead only) without redeploying the frontend:
+
+- **Data Model (`src/types/index.ts`):**
+  - `SiteSettings`: `{ active_event: string | null; event_surfaces: EventSurfaces }`
+  - `EventSurfaces`: `{ notice: boolean; hero: boolean }`
+  - Safe defaults (`DEFAULT_SITE_SETTINGS`): `{ active_event: null, event_surfaces: { notice: true, hero: false } }`.
+  - Valid `active_event` slugs match `EVENT_SLUG_RE = /^[a-z0-9_-]{1,32}$/` (or `null` for standard mode).
+- **Backend & Client Contract (`src/api/settings.ts` ↔ `/api/settings`):**
+  - `GET /api/settings` — **public** (no auth), responds with `Cache-Control: public, max-age=15` and `{ success: true, data: SiteSettings }` merged onto safe defaults from `tokki_shop.site_settings`.
+  - `PATCH /api/settings` — **protected, `tech` role only** (`401` unauthenticated, `403` for `owner` or any non-`tech` role, `400` on invalid payload/slug/unknown keys, `Cache-Control: no-store`). Performs a transactional partial merge of `event_surfaces` so toggling one boolean never wipes the other.
+  - `src/api/settings.ts` provides `fetchSiteSettings` / `fetchSiteSettingsWithMeta` (30s TTL in-memory cache + in-flight deduplication, never throws), `updateSiteSettings` (Bearer token via `getToken`, invalidates and refreshes cache on success), `normalizeSiteSettings`, and `invalidateSiteSettingsCache`.
+  - **Dev-only fallback:** ONLY when `import.meta.env.DEV === true` and `/api/settings` returns `404` or is unreachable (`status === undefined`), reads/writes `localStorage` (`tokki_dev_site_settings_v1`, `source: 'local-fallback'`). In production (`!import.meta.env.DEV`), it **never** reads/writes `localStorage` or fakes a save — `GET` falls back to `DEFAULT_SITE_SETTINGS` (`source: 'default'`) and `PATCH` returns the failed `ApiResult` as-is.
+- **Registry (`src/events/types.ts` & `src/events/registry.ts`):**
+  - `SEASONAL_EVENTS` maps event slugs (e.g. `'christmas'`) to `SeasonalEventDefinition` metadata (`id`, `label`, `badge`, `description`) and optional lazy-loaded surfaces (`notice`, `hero`).
+  - Helpers: `SEASONAL_EVENT_LIST`, `getSeasonalEvent` (`hasOwnProperty`-safe), `getAvailableSurfaces`, and `resolveActiveEventSurfaces`.
+
+#### How to Add a New Season (e.g. Valentine's Day)
+
+1. Create the lazy seasonal component(s) (e.g. `src/pages/catalog/ValentinesNotice.tsx` + co-located `.css`, and optionally a `hero` component).
+2. Register one entry in `SEASONAL_EVENTS` inside `src/events/registry.ts` with `id` (matching `/^[a-z0-9_-]{1,32}$/`), `label`, `badge`, `description`, and lazy `notice` and/or `hero` surface definitions.
+3. *(Optional)* Add `.notice-carousel-dot--<variant>` styling in `src/pages/catalog/NoticeCarousel.css` and seasonal `:root` design tokens in `src/index.css`.
+4. **Zero changes needed** in `CatalogPage.tsx`, `DevToolsPage.tsx`, `src/api/settings.ts`, or `tokkiweb-backend` (the backend validates `active_event` generically against `/^[a-z0-9_-]{1,32}$/`).
 
 ---
 
@@ -224,7 +257,7 @@ All development follows **Test-Driven Development (Red → Green → Refactor)**
 
 - **New features — always:** Cover new behavior and pure logic with Vitest tests (`Foo.tsx` → `Foo.test.tsx`, co-located).
 - **New visual elements & their position — always:** Verify layout, positioning, alignment, and responsiveness via Playwright using presets from `e2e/viewports.ts`.
-- **Regressions / breakage from new changes — always:** Run the core Vitest (`pnpm test:run`) and Playwright (`pnpm test:e2e`) suites plus `pnpm lint` and `pnpm build` before declaring any task complete — all must pass (**57 Vitest test files / 558 tests green** + **20 Playwright E2E tests green across 5 core specs**).
+- **Regressions / breakage from new changes — always:** Run the core Vitest (`pnpm test:run`) and Playwright (`pnpm test:e2e`) suites plus `pnpm lint` and `pnpm build` before declaring any task complete — all must pass (**64 Vitest test files / 657 tests green** + **27 Playwright E2E tests green across 6 core specs**).
 - **React Doctor — always mandatory:** `pnpm run doctor` (or `pnpm exec react-doctor`) is a core quality metric (Target: **100 / 100 Great**).
 
 ### Test Suite Hygiene & Pruning Rule (Mandatory)
@@ -243,6 +276,7 @@ Playwright is configured for browser rendering, layout spacing, accessibility, a
   - `e2e/responsive-layout-audit.spec.ts` — Full storefront & admin asset, overflow, distortion, header, icon, and interactive-overlap audit across `CORE_AUDIT_VIEWPORTS`.
   - `e2e/product-gallery.spec.ts` — Product detail gallery carousel, thumbnails, legacy fallback, and desktop non-sticky alignment guard.
   - `e2e/category-jump-bar.spec.ts` — Active category quick-jump pills, full-width overflow arrows/fades, centering, and smooth scroll landing.
+  - `e2e/notice-carousel.spec.ts` — Seasonal Christmas & shipping notice carousel layout, pagination switching, desktop arrow clearance, default-off (`active_event: null`) behavior, and `/tokki-admin/dev` live toggle flow across viewports.
   - `e2e/global-search.spec.ts` — Desktop inline pill & mobile overlay search, live filtering, Enter navigation, and empty-state category pills.
   - `e2e/scroll-restoration.spec.ts` — In-memory per-route scroll restoration, unvisited top-scroll, clamping, and reload flush.
 - **Dedicated Port**: `5199` with `--strictPort` (prevents port collisions with local development servers on `5173`/`5174`).

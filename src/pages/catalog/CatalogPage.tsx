@@ -1,4 +1,4 @@
-import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import './CatalogPage.css';
 import sparklesImg from '../../assets/sparkles.webp';
@@ -9,6 +9,8 @@ import bunnyDancingImg from '../../assets/bunny_dancing.webp';
 import cashFlyingImg from '../../assets/cash_flying.webp';
 import letterEnvelopeImg from '../../assets/letter_envelope.webp';
 import { fetchAllProducts } from '../../api/products';
+import { DEFAULT_SITE_SETTINGS, fetchSiteSettings } from '../../api/settings';
+import { resolveActiveEventSurfaces } from '../../events/registry';
 import { useAsync } from '../../hooks/useAsync';
 import { DEFAULT_DOC_DESCRIPTION, DEFAULT_DOC_TITLE, usePageMeta } from '../../hooks/usePageMeta';
 import type { Product } from '../../types';
@@ -18,6 +20,7 @@ import ErrorState from '../../components/ui/ErrorState';
 import { CATEGORY_ICONS } from '../../components/ui/CategoryIcons';
 import CategoryJumpBar from './CategoryJumpBar';
 import { getCategorySectionId } from './categoryJumpUtils';
+import NoticeCarousel, { type NoticeSlide } from './NoticeCarousel';
 import { CATEGORIES, slugify } from '../../constants';
 import { ROUTES } from '../../lib/routes';
 import { TOKKI_WHATSAPP_PHONE } from '../../utils/whatsapp';
@@ -272,57 +275,63 @@ function CategoryCarousel({
 
 function ShippingNotice() {
   return (
-    <div className="catalog-shipping-wrap">
-      <div className="catalog-shipping" role="note">
-        <span className="catalog-shipping-badge" aria-hidden="true">
-          <img src={bunnyDancingImg} alt="" className="catalog-shipping-bunny" width={200} height={200} loading="lazy" decoding="async" fetchPriority="low" />
-          <span className="catalog-shipping-truck">
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" />
-              <path d="M15 18H9" />
-              <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14" />
-              <circle cx="17" cy="18" r="2" />
-              <circle cx="7" cy="18" r="2" />
-            </svg>
-          </span>
+    <div className="catalog-shipping" role="note" aria-label="Envíos nacionales">
+      <span className="catalog-shipping-badge" aria-hidden="true">
+        <img src={bunnyDancingImg} alt="" className="catalog-shipping-bunny" width={200} height={200} loading="lazy" decoding="async" fetchPriority="low" />
+        <span className="catalog-shipping-truck">
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" />
+            <path d="M15 18H9" />
+            <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14" />
+            <circle cx="17" cy="18" r="2" />
+            <circle cx="7" cy="18" r="2" />
+          </svg>
         </span>
-        <div className="catalog-shipping-content">
-          <p className="catalog-shipping-title">
-            <strong>Envíos nacionales</strong>{' '}
-            <span className="catalog-shipping-highlight">todos los días</span>
-          </p>{' '}
-          <p className="catalog-shipping-couriers">
-            por <span className="catalog-shipping-chip">ZOOM</span> y{' '}
-            <span className="catalog-shipping-chip">Tealca</span>
-          </p>
-        </div>{' '}
-        <p className="catalog-shipping-stamp">
-          <img
-            src={cashFlyingImg}
-            alt=""
-            className="catalog-shipping-cash"
-            width={222}
-            height={200}
-            loading="lazy"
-            decoding="async"
-            fetchPriority="low"
-            aria-hidden="true"
-          />
-          <span className="catalog-shipping-stamp-text">Cobro a destino</span>
+      </span>
+      <div className="catalog-shipping-content">
+        <p className="catalog-shipping-title">
+          <strong>Envíos nacionales</strong>{' '}
+          <span className="catalog-shipping-highlight">todos los días</span>
+        </p>{' '}
+        <p className="catalog-shipping-couriers">
+          por <span className="catalog-shipping-chip">ZOOM</span> y{' '}
+          <span className="catalog-shipping-chip">Tealca</span>
         </p>
-      </div>
+      </div>{' '}
+      <p className="catalog-shipping-stamp">
+        <img
+          src={cashFlyingImg}
+          alt=""
+          className="catalog-shipping-cash"
+          width={222}
+          height={200}
+          loading="lazy"
+          decoding="async"
+          fetchPriority="low"
+          aria-hidden="true"
+        />
+        <span className="catalog-shipping-stamp-text">Cobro a destino</span>
+      </p>
     </div>
   );
 }
+
+const SHIPPING_SLIDE: NoticeSlide = {
+  id: 'envios',
+  label: 'Envíos nacionales',
+  content: <ShippingNotice />,
+};
+
+const DEFAULT_NOTICE_SLIDES: readonly NoticeSlide[] = [SHIPPING_SLIDE];
 
 // ── WhatsApp contact sticker ──────────────────────────────────────────────────
 
@@ -454,6 +463,28 @@ export default function CatalogPage() {
     canonicalPath: ROUTES.home,
   });
   const { data, isLoading, isError, retry } = useAsync(fetchAllProducts, []);
+  const { data: siteSettingsData } = useAsync(fetchSiteSettings, []);
+  const siteSettings = siteSettingsData ?? DEFAULT_SITE_SETTINGS;
+  const noticeSlides = useMemo<readonly NoticeSlide[]>(() => {
+    const { event, showNotice } = resolveActiveEventSurfaces(siteSettings);
+    if (!showNotice || !event?.notice) {
+      return DEFAULT_NOTICE_SLIDES;
+    }
+    const EventNoticeComponent = event.notice.Component;
+    return [
+      {
+        id: event.notice.id,
+        label: event.notice.label,
+        variant: event.notice.variant,
+        content: (
+          <Suspense fallback={null}>
+            <EventNoticeComponent />
+          </Suspense>
+        ),
+      },
+      SHIPPING_SLIDE,
+    ];
+  }, [siteSettings]);
   const carouselsWrapperRef = useRef<HTMLDivElement>(null);
   const [isMobile] = useState(isMobileViewport);
   const initialCarouselImages = isMobile
@@ -545,8 +576,8 @@ export default function CatalogPage() {
           <p className="hero-sub">Maquillaje • Skincare • Accesorios • Peluches • Figuras • Comida Asiatica & Más</p>
         </header>
 
-        {/* ── National shipping notice ── */}
-        <ShippingNotice />
+        {/* ── Notice carousel ── */}
+        <NoticeCarousel slides={noticeSlides} />
 
         {isLoading ? (
           <CatalogSkeleton />

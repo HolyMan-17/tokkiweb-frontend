@@ -184,6 +184,17 @@ async function setupApiAndImageMocks(page: Page) {
       body: JSON.stringify({ success: true, data: TOP_PRODUCTS }),
     });
   });
+
+  await page.route('**/api/settings', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        data: { active_event: null, event_surfaces: { notice: true, hero: false } },
+      }),
+    });
+  });
 }
 
 async function seedCart(page: Page) {
@@ -224,7 +235,7 @@ async function auditPageLayout(
         const root = document.getElementById('root');
         if (!root || root.children.length === 0) return false;
         return !document.querySelector(
-          '.auth-gate--loading, .spinner-full-page, .spinner-container, .catalog-skeleton-wrapper',
+          '.auth-gate--loading, .spinner-full-page, .spinner-container, .catalog-skeleton-wrapper, .devtools-events-loading',
         );
       },
       undefined,

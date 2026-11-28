@@ -1,0 +1,363 @@
+/* ── Seasonal Christmas notice: frosted snow card ──────────────────────── */
+/* Icy frosted card with a white snow cap, gentle drifting snowfall and
+   snowflake GIFs — colors sampled from the Cinnamoroll and snowman GIFs so
+   they sit naturally on it. Candy-cane stripes live only in the carousel's
+   active pagination pill. */
+
+.xmas-notice {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas:
+    "badge tag"
+    "content content";
+  justify-content: center;
+  justify-items: center;
+  align-items: center;
+  column-gap: 20px;
+  row-gap: 10px;
+  padding: 26px 16px 16px;
+  border: 2.5px solid var(--xmas-ice-mid);
+  border-radius: var(--radius-card);
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--xmas-snow) 85%, transparent) 1.3px, transparent 1.9px) 0 0 / 18px 18px,
+    radial-gradient(120% 90% at 0% 0%, var(--xmas-snow) 0%, transparent 55%),
+    linear-gradient(155deg, var(--xmas-ice-soft) 0%, var(--xmas-ice-frost) 100%);
+  box-shadow: var(--xmas-shadow), inset 0 1px 0 var(--xmas-snow);
+  color: var(--color-text);
+  rotate: 0.6deg;
+  contain: layout paint;
+  transform: translateZ(0);
+  animation: xmas-pop 0.6s var(--ease-spring) both;
+}
+
+/* White snow cap with scalloped drip along the top edge */
+.xmas-notice::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 20px;
+  background:
+    radial-gradient(circle at 50% 0, var(--xmas-snow) 7px, transparent 7.5px) 0 6px / 20px 14px repeat-x,
+    radial-gradient(circle at 50% 0, var(--xmas-ice-mid) 7px, transparent 7.5px) 0 8px / 20px 14px repeat-x,
+    linear-gradient(var(--xmas-snow), var(--xmas-snow)) 0 0 / 100% 7px no-repeat;
+  pointer-events: none;
+}
+
+.xmas-notice-snowfall {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  contain: strict;
+  pointer-events: none;
+}
+
+.xmas-flake {
+  position: absolute;
+  top: -10px;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: var(--xmas-snow);
+  border: 1px solid color-mix(in srgb, var(--xmas-ice-mid) 75%, transparent);
+  will-change: transform, opacity;
+  animation: xmas-snow var(--dur) ease-in-out var(--delay) infinite;
+}
+
+@keyframes xmas-snow {
+  0%   { transform: translate3d(0, 0, 0) scale(0.85); opacity: 0; }
+  12%  { opacity: 0.92; }
+  50%  { transform: translate3d(var(--drift), 120px, 0) scale(1); opacity: 0.85; }
+  85%  { opacity: 0.65; }
+  100% { transform: translate3d(calc(var(--drift) * -0.5), 240px, 0) scale(0.8); opacity: 0; }
+}
+
+.xmas-notice-flake-icon {
+  position: absolute;
+  z-index: 0;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+
+.xmas-notice-flake-icon--big {
+  width: 76px;
+  height: 76px;
+  right: -10px;
+  bottom: -14px;
+  opacity: 0.28;
+  rotate: 12deg;
+  transform: translateZ(0);
+}
+
+.xmas-notice-flake-icon--small {
+  width: 28px;
+  height: 28px;
+  left: 16px;
+  top: 26px;
+  z-index: 2;
+  opacity: 0.9;
+  will-change: transform, opacity;
+  animation: xmas-twinkle 5s ease-in-out infinite;
+}
+
+@keyframes xmas-twinkle {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); opacity: 0.78; }
+  50% { transform: translate3d(0, 0, 0) scale(1.12) rotate(18deg); opacity: 1; }
+}
+
+/* Content layers sit above decorations */
+.xmas-notice-badge,
+.xmas-notice-content,
+.xmas-notice-tag {
+  position: relative;
+  z-index: 2;
+}
+
+.xmas-notice-badge {
+  grid-area: badge;
+  display: grid;
+  place-items: center;
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  background: var(--xmas-snow);
+  border: 2.5px solid var(--xmas-ice-mid);
+  box-shadow:
+    0 3px 0 var(--xmas-ice-mid),
+    0 0 0 5px color-mix(in srgb, var(--xmas-snow) 55%, transparent);
+  rotate: -6deg;
+  overflow: visible;
+}
+
+.xmas-notice-globe {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  contain: layout paint;
+  transform: translateZ(0);
+}
+
+.xmas-notice-cinnamoroll {
+  width: 74px;
+  height: auto;
+  object-fit: contain;
+  display: block;
+}
+
+.xmas-notice-mini {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--xmas-snow);
+  border: 2px solid var(--xmas-ice-mid);
+  box-shadow: 0 2px 0 var(--xmas-ice-mid);
+  rotate: 10deg;
+  contain: layout paint;
+  transform: translateZ(0);
+}
+
+.xmas-notice-cane {
+  width: 24px;
+  height: auto;
+  object-fit: contain;
+  display: block;
+}
+
+.xmas-notice-content {
+  grid-area: content;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+}
+
+.xmas-notice-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-text);
+}
+
+.xmas-notice-accent {
+  color: var(--xmas-ice-deep);
+}
+
+/* Frosted sticker pill for the brand */
+.xmas-notice-brand {
+  display: inline-block;
+  padding: 0 9px;
+  border-radius: var(--radius-full);
+  background: var(--xmas-snow);
+  border: 2px solid var(--xmas-ice-mid);
+  box-shadow: 0 2px 0 var(--xmas-ice-mid);
+  color: var(--xmas-ice);
+  rotate: -2deg;
+  white-space: nowrap;
+}
+
+.xmas-notice-sub {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--xmas-ink);
+}
+
+/* Icy highlighter swipe on "un regalo especial" */
+.xmas-notice-chip {
+  padding: 0 3px;
+  border-radius: 4px;
+  font-weight: 700;
+  color: var(--xmas-ice-deep);
+  background: linear-gradient(transparent 56%, var(--xmas-snow) 56%, var(--xmas-snow) 94%, transparent 94%);
+  white-space: nowrap;
+}
+
+.xmas-notice-tag {
+  display: grid;
+  grid-area: tag;
+  place-items: center;
+  overflow: hidden;
+  padding: 12px 5px 4px;
+  background: var(--xmas-snow);
+  border: 2.5px solid var(--xmas-ice-mid);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 3px 0 var(--xmas-ice-mid);
+  rotate: 4deg;
+  contain: layout paint;
+  transform: translateZ(0);
+}
+
+.xmas-notice-tag::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  translate: -50% 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--xmas-ice-soft);
+  border: 2px solid var(--xmas-ice-mid);
+}
+
+.xmas-notice-snowman {
+  width: 96px;
+  height: 96px;
+  max-width: none;
+  margin: -14px -16px -13px;
+  object-fit: contain;
+  display: block;
+}
+
+@keyframes xmas-pop {
+  0% { opacity: 0; transform: translateY(10px) scale(0.96); }
+  100% { opacity: 1; transform: none; }
+}
+
+@media (min-width: 768px) {
+  .xmas-notice {
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas: "badge content tag";
+    justify-content: stretch;
+    justify-items: stretch;
+    column-gap: 22px;
+    row-gap: 0;
+    padding: 28px 24px 18px 20px;
+  }
+
+  .xmas-notice-badge {
+    width: 100px;
+    height: 100px;
+  }
+
+  .xmas-notice-cinnamoroll {
+    width: 82px;
+  }
+
+  .xmas-notice-mini {
+    width: 38px;
+    height: 38px;
+    right: -6px;
+    bottom: -4px;
+  }
+
+  .xmas-notice-cane {
+    width: 28px;
+  }
+
+  .xmas-notice-content {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .xmas-notice-title {
+    font-size: 1.25rem;
+  }
+
+  .xmas-notice-sub {
+    font-size: 0.98rem;
+  }
+
+  .xmas-notice-tag {
+    display: grid;
+    padding: 13px 5px 4px;
+  }
+
+  .xmas-notice-snowman {
+    width: 112px;
+    height: 112px;
+    margin: -16px -19px -15px;
+  }
+
+  .xmas-notice-flake-icon--small {
+    width: 30px;
+    height: 30px;
+    left: auto;
+    right: 124px;
+    top: 24px;
+  }
+
+  .xmas-notice-flake-icon--big {
+    width: 96px;
+    height: 96px;
+    right: 98px;
+    bottom: -26px;
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas-notice,
+  .xmas-flake,
+  .xmas-notice-flake-icon--small {
+    animation: none !important;
+  }
+
+  .xmas-notice-snowfall {
+    display: none;
+  }
+}

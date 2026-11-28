@@ -125,6 +125,22 @@ export interface TopProductStat {
   total_revenue: string;
 }
 
+// ─── Site Settings ─────────────────────────────────────────
+export interface EventSurfaces {
+  notice: boolean;
+  hero: boolean;
+}
+
+export interface SiteSettings {
+  active_event: string | null;
+  event_surfaces: EventSurfaces;
+}
+
+export interface SiteSettingsPatch {
+  active_event?: string | null;
+  event_surfaces?: Partial<EventSurfaces>;
+}
+
 // ─── API envelope ──────────────────────────────────────────
 export interface ApiResponse<T = unknown> {
   success: boolean | string;  // always boolean today; union kept as legacy tolerance
