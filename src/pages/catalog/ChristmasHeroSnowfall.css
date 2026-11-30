@@ -1,0 +1,443 @@
+/* ── Seasonal Strawberry Candy-Cane hero layers ──────────────────────────── */
+/* Keeps Tokki's pastel-pink gradient center stage blended with soft festive
+   light reds (--xmas-blush, --xmas-rose, --xmas-berry), a candy-cane top
+   ribbon, background-only creamy snow dots & pearly-white pixel crystals, a
+   hung heart wreath above the logo, a creamy rose-rimmed snow bank, and
+   grounded lower-corner ornaments. */
+
+.catalog-hero:has(.xmas-hero-drift) {
+  padding-top: 94px;
+  padding-bottom: 92px;
+  background:
+    radial-gradient(
+      62% 76% at 50% 45%,
+      color-mix(in srgb, var(--xmas-snow) 46%, transparent) 0%,
+      transparent 66%
+    ),
+    radial-gradient(
+      46% 68% at 0% 100%,
+      color-mix(in srgb, var(--xmas-rose) 54%, transparent) 0%,
+      transparent 72%
+    ),
+    radial-gradient(
+      48% 68% at 100% 100%,
+      color-mix(in srgb, var(--xmas-berry) 34%, transparent) 0%,
+      color-mix(in srgb, var(--xmas-rose) 48%, transparent) 42%,
+      transparent 74%
+    ),
+    radial-gradient(
+      40% 50% at 50% 0%,
+      color-mix(in srgb, var(--xmas-blush) 78%, transparent) 0%,
+      transparent 72%
+    ),
+    linear-gradient(
+      148deg,
+      var(--p1) 0%,
+      var(--p2) 34%,
+      var(--xmas-blush) 68%,
+      var(--xmas-rose) 100%
+    );
+}
+
+.catalog-hero:has(.xmas-hero-drift) .hero-logo {
+  filter: drop-shadow(0 8px 22px color-mix(in srgb, var(--xmas-berry) 32%, transparent));
+}
+
+.catalog-hero:has(.xmas-hero-drift) .hero-title {
+  text-shadow: 0 2px 0 color-mix(in srgb, var(--xmas-snow) 75%, transparent);
+}
+
+.catalog-hero:has(.xmas-hero-drift) .hero-sub {
+  text-shadow: 0 1px 0 color-mix(in srgb, var(--xmas-snow) 80%, transparent);
+}
+
+/* Candy-cane top ribbon trim */
+.xmas-hero-ribbon {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 8px;
+  z-index: 4;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--xmas-berry) 0 10px,
+    var(--xmas-snow) 10px 20px,
+    var(--p3) 20px 26px,
+    var(--xmas-snow) 26px 36px
+  );
+  border-bottom: 1.5px solid color-mix(in srgb, var(--xmas-snow) 90%, transparent);
+}
+
+/* Delicate snow-polka sheen & subtle shimmer */
+.xmas-hero-frost {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      circle,
+      color-mix(in srgb, var(--xmas-snow) 55%, transparent) 1.2px,
+      transparent 1.8px
+    )
+      0 0 / 24px 24px,
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--xmas-snow) 34%, transparent) 0%,
+      transparent 28%,
+      transparent 72%,
+      color-mix(in srgb, var(--xmas-snow) 45%, transparent) 100%
+    );
+}
+
+.xmas-hero-frost::after {
+  content: '';
+  position: absolute;
+  inset: -20% -35%;
+  background: linear-gradient(
+    115deg,
+    transparent 32%,
+    color-mix(in srgb, var(--xmas-snow) 42%, transparent) 47%,
+    color-mix(in srgb, var(--xmas-blush) 36%, transparent) 53%,
+    transparent 68%
+  );
+  opacity: 0.22;
+  will-change: transform, opacity;
+  animation: xmas-frost-shimmer 11s ease-in-out infinite;
+}
+
+@keyframes xmas-frost-shimmer {
+  0%,
+  100% {
+    transform: translate3d(-12%, 0, 0);
+    opacity: 0.18;
+  }
+  50% {
+    transform: translate3d(12%, 0, 0);
+    opacity: 0.34;
+  }
+}
+
+/* Background creamy-white snow dots (replaces bubbles/blobs) */
+.xmas-snow-dots {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.xmas-snow-dot {
+  position: absolute;
+  top: -16px;
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: 50%;
+  background: var(--xmas-snow);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--xmas-snow) 92%, transparent);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: xmas-dot-fall var(--dot-dur) linear var(--dot-delay) infinite;
+}
+
+.xmas-snow-dot--desktop {
+  display: none;
+}
+
+@keyframes xmas-dot-fall {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: var(--dot-opacity);
+  }
+  33% {
+    transform: translate3d(var(--dot-sway), 190px, 0);
+  }
+  66% {
+    transform: translate3d(calc(var(--dot-sway) * -0.6), 390px, 0);
+  }
+  88% {
+    opacity: var(--dot-opacity);
+  }
+  100% {
+    transform: translate3d(calc(var(--dot-sway) * 0.4), 620px, 0);
+    opacity: 0;
+  }
+}
+
+/* Dual-depth pearly-white pixel snowflake crystals behind text */
+.hero-snowfall {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.hero-snowflake {
+  position: absolute;
+  top: -48px;
+  width: calc(var(--flake-size) * 0.85);
+  height: calc(var(--flake-size) * 0.85);
+  object-fit: contain;
+  display: block;
+  opacity: 0;
+  filter: grayscale(1) brightness(1.75)
+    drop-shadow(0 1px 3px color-mix(in srgb, var(--xmas-berry) 22%, transparent));
+  will-change: transform, opacity;
+  animation: hero-snow-fall var(--flake-dur) linear var(--flake-delay) infinite;
+}
+
+.hero-snowflake--desktop {
+  display: none;
+}
+
+@keyframes hero-snow-fall {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: var(--flake-opacity);
+  }
+  25% {
+    transform: translate3d(var(--flake-sway), 160px, 0)
+      rotate(calc(var(--flake-spin) * 0.25));
+  }
+  50% {
+    transform: translate3d(calc(var(--flake-sway) * -0.55), 330px, 0)
+      rotate(calc(var(--flake-spin) * 0.5));
+  }
+  75% {
+    transform: translate3d(calc(var(--flake-sway) * 0.7), 500px, 0)
+      rotate(calc(var(--flake-spin) * 0.75));
+  }
+  88% {
+    opacity: var(--flake-opacity);
+  }
+  100% {
+    transform: translate3d(calc(var(--flake-sway) * -0.35), 660px, 0)
+      rotate(var(--flake-spin));
+    opacity: 0;
+  }
+}
+
+/* Bottom snow drift */
+.xmas-hero-drift {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 28px;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.xmas-hero-drift-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.xmas-hero-drift-back {
+  fill: color-mix(in srgb, var(--xmas-blush) 78%, var(--xmas-snow));
+}
+
+.xmas-hero-drift-front {
+  fill: var(--xmas-snow);
+}
+
+.xmas-hero-drift-rim {
+  fill: none;
+  stroke: var(--xmas-rose);
+  stroke-width: 2.25px;
+}
+
+/* Centered Christmas heart wreath hung from top ribbon above logo */
+.xmas-hero-wreath-wrap {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.xmas-hero-wreath-wrap::before {
+  content: '';
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 0;
+  width: 3px;
+  height: 18px;
+  border-radius: var(--radius-full);
+  background: linear-gradient(180deg, var(--xmas-berry), var(--xmas-rose));
+}
+
+.xmas-hero-wreath {
+  position: relative;
+  z-index: 1;
+  width: 86px;
+  height: auto;
+  aspect-ratio: 500 / 423;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 5px 12px color-mix(in srgb, var(--xmas-berry) 28%, transparent));
+}
+
+/* Lower-corner decorative Christmas ornaments perched on the snow drift */
+.xmas-hero-corner {
+  position: absolute;
+  bottom: 10px;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+.xmas-hero-corner--left {
+  left: 8px;
+}
+
+.xmas-hero-corner--right {
+  right: 8px;
+}
+
+.xmas-hero-tree {
+  height: 84px;
+  width: auto;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--xmas-berry) 24%, transparent));
+}
+
+.xmas-hero-kitty {
+  width: 66px;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--xmas-berry) 24%, transparent));
+}
+
+@media (min-width: 768px) {
+  .catalog-hero:has(.xmas-hero-drift) {
+    padding-top: 118px;
+    padding-bottom: 64px;
+  }
+
+  .catalog-hero:has(.xmas-hero-drift) .hero-sub {
+    display: inline-block;
+    padding: 6px 18px;
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--xmas-snow) 84%, transparent);
+    border: 2px solid var(--xmas-rose);
+    box-shadow: 0 3px 0 color-mix(in srgb, var(--xmas-rose) 65%, transparent);
+    color: var(--color-text);
+    text-shadow: none;
+  }
+
+  .xmas-snow-dot--desktop {
+    display: block;
+  }
+
+  .hero-snowflake {
+    width: var(--flake-size);
+    height: var(--flake-size);
+  }
+
+  .hero-snowflake--desktop {
+    display: block;
+  }
+
+  .xmas-hero-drift {
+    height: 38px;
+  }
+
+  .xmas-hero-wreath-wrap {
+    top: 16px;
+  }
+
+  .xmas-hero-wreath-wrap::before {
+    top: -14px;
+    height: 20px;
+  }
+
+  .xmas-hero-wreath {
+    width: 112px;
+  }
+
+  .xmas-hero-corner {
+    bottom: 14px;
+  }
+
+  .xmas-hero-corner--left {
+    left: 22px;
+  }
+
+  .xmas-hero-corner--right {
+    right: 22px;
+  }
+
+  .xmas-hero-tree {
+    height: 145px;
+  }
+
+  .xmas-hero-kitty {
+    width: 92px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .xmas-hero-corner--left {
+    left: clamp(24px, 3vw, 48px);
+  }
+
+  .xmas-hero-corner--right {
+    right: clamp(24px, 3vw, 48px);
+  }
+
+  .xmas-hero-tree {
+    height: clamp(160px, 14.5vw, 196px);
+  }
+
+  .xmas-hero-kitty {
+    width: clamp(96px, 8vw, 112px);
+  }
+}
+
+@media (min-width: 1200px) {
+  .catalog-hero:has(.xmas-hero-drift) {
+    padding-top: 132px;
+    padding-bottom: 68px;
+  }
+
+  .xmas-hero-drift {
+    height: 44px;
+  }
+
+  .xmas-hero-wreath-wrap {
+    top: 18px;
+  }
+
+  .xmas-hero-wreath {
+    width: 126px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas-snow-dots,
+  .hero-snowfall {
+    display: none;
+  }
+
+  .xmas-hero-frost::after {
+    animation: none;
+  }
+}

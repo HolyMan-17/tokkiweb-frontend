@@ -465,8 +465,15 @@ export default function CatalogPage() {
   const { data, isLoading, isError, retry } = useAsync(fetchAllProducts, []);
   const { data: siteSettingsData } = useAsync(fetchSiteSettings, []);
   const siteSettings = siteSettingsData ?? DEFAULT_SITE_SETTINGS;
+  const resolvedEvent = useMemo(
+    () => resolveActiveEventSurfaces(siteSettings),
+    [siteSettings],
+  );
+  const EventHeroComponent = resolvedEvent.showHero
+    ? resolvedEvent.event?.hero?.Component
+    : undefined;
   const noticeSlides = useMemo<readonly NoticeSlide[]>(() => {
-    const { event, showNotice } = resolveActiveEventSurfaces(siteSettings);
+    const { event, showNotice } = resolvedEvent;
     if (!showNotice || !event?.notice) {
       return DEFAULT_NOTICE_SLIDES;
     }
@@ -484,7 +491,7 @@ export default function CatalogPage() {
       },
       SHIPPING_SLIDE,
     ];
-  }, [siteSettings]);
+  }, [resolvedEvent]);
   const carouselsWrapperRef = useRef<HTMLDivElement>(null);
   const [isMobile] = useState(isMobileViewport);
   const initialCarouselImages = isMobile
@@ -555,22 +562,35 @@ export default function CatalogPage() {
             <span className="hero-aurora hero-aurora--one" />
             <span className="hero-aurora hero-aurora--two" />
             <span className="hero-aurora hero-aurora--three" />
-            <span className="hero-blob hero-blob--one" />
-            <span className="hero-blob hero-blob--two" />
-            <span className="hero-blob hero-blob--three" />
-            <span className="hero-bubble" style={{ left: '8%',  '--delay': '0s',  '--dur': '11s' } as React.CSSProperties} />
-            <span className="hero-bubble" style={{ left: '22%', '--delay': '3s',  '--dur': '13s' } as React.CSSProperties} />
-            <span className="hero-bubble" style={{ left: '41%', '--delay': '6s',  '--dur': '10s' } as React.CSSProperties} />
-            <span className="hero-bubble" style={{ left: '63%', '--delay': '1.5s','--dur': '14s' } as React.CSSProperties} />
-            <span className="hero-bubble" style={{ left: '79%', '--delay': '8s',  '--dur': '12s' } as React.CSSProperties} />
-            <span className="hero-bubble" style={{ left: '92%', '--delay': '4.5s','--dur': '11.5s' } as React.CSSProperties} />
+            {!EventHeroComponent && (
+              <>
+                <span className="hero-blob hero-blob--one" />
+                <span className="hero-blob hero-blob--two" />
+                <span className="hero-blob hero-blob--three" />
+                <span className="hero-bubble" style={{ left: '8%',  '--delay': '0s',  '--dur': '11s' } as React.CSSProperties} />
+                <span className="hero-bubble" style={{ left: '22%', '--delay': '3s',  '--dur': '13s' } as React.CSSProperties} />
+                <span className="hero-bubble" style={{ left: '41%', '--delay': '6s',  '--dur': '10s' } as React.CSSProperties} />
+                <span className="hero-bubble" style={{ left: '63%', '--delay': '1.5s','--dur': '14s' } as React.CSSProperties} />
+                <span className="hero-bubble" style={{ left: '79%', '--delay': '8s',  '--dur': '12s' } as React.CSSProperties} />
+                <span className="hero-bubble" style={{ left: '92%', '--delay': '4.5s','--dur': '11.5s' } as React.CSSProperties} />
+              </>
+            )}
           </div>
-          <div className="hero-deco hero-deco--left">
-            <img src={cherryBlossom} alt="" className="hero-cherry" width={224} height={224} loading="lazy" decoding="async" fetchPriority="low" />
-          </div>
-          <div className="hero-deco hero-deco--right">
-            <img src={branchCherry} alt="" className="hero-branch" width={200} height={242} loading="lazy" decoding="async" fetchPriority="low" />
-          </div>
+          {EventHeroComponent && (
+            <Suspense fallback={null}>
+              <EventHeroComponent />
+            </Suspense>
+          )}
+          {!EventHeroComponent && (
+            <>
+              <div className="hero-deco hero-deco--left">
+                <img src={cherryBlossom} alt="" className="hero-cherry" width={224} height={224} loading="lazy" decoding="async" fetchPriority="low" />
+              </div>
+              <div className="hero-deco hero-deco--right">
+                <img src={branchCherry} alt="" className="hero-branch" width={200} height={242} loading="lazy" decoding="async" fetchPriority="low" />
+              </div>
+            </>
+          )}
           <img src={tokkiLogo} alt="Tokki Shop" className="hero-logo" width={420} height={420} fetchPriority="high" />
           <h1 className="hero-title">Tu tienda asiatica favorita</h1>
           <p className="hero-sub">Maquillaje • Skincare • Accesorios • Peluches • Figuras • Comida Asiatica & Más</p>

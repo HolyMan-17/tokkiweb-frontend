@@ -112,9 +112,12 @@
   --promo-shadow-hover: 0 4px 0 #861249, 0 10px 22px rgba(200, 27, 108, 0.52);
   --promo-shadow-sm:    0 2px 0 #861249, 0 4px 10px rgba(200, 27, 108, 0.34);
 
-  /* Seasonal: Christmas notice (snow + ice frost sampled from the GIFs; candy-cane red only for the carousel pill) */
+  /* Seasonal: Christmas notice (snow + ice frost sampled from the WebPs; candy-cane red only for the carousel pill) */
   --xmas-red:       #e8335a;
   --xmas-red-soft:  #fbd3dc;
+  --xmas-blush:     #ffd4de;
+  --xmas-rose:      #f69ab0;
+  --xmas-berry:     #e8526e;
   --xmas-snow:      #ffffff;
   --xmas-ice:       #5b9bf0;
   --xmas-ice-deep:  #2f6fd0;

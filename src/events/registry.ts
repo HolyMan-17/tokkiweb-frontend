@@ -19,6 +19,9 @@ export const SEASONAL_EVENTS: Readonly<Record<string, SeasonalEventDefinition>> 
       variant: 'xmas',
       Component: lazy(() => import('../pages/catalog/ChristmasNotice')),
     },
+    hero: {
+      Component: lazy(() => import('../pages/catalog/ChristmasHeroSnowfall')),
+    },
   },
 };
 

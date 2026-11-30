@@ -1,7 +1,7 @@
-import cinnamorollImg from '../../assets/sanrio-cinnamoroll.gif';
-import snowmanImg from '../../assets/snowman.gif';
-import candyCaneImg from '../../assets/candy-cane.gif';
-import snowflakeImg from '../../assets/snowflake.gif';
+import cinnamorollImg from '../../assets/sanrio-cinnamoroll.webp';
+import snowmanImg from '../../assets/snowman.webp';
+import candyCaneImg from '../../assets/candy-cane.webp';
+import snowflakeImg from '../../assets/snowflake.webp';
 import './ChristmasNotice.css';
 
 interface FlakeSpec {
