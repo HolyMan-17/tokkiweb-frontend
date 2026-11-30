@@ -6,6 +6,7 @@ import {
   SITE_SETTINGS_CACHE_TTL_MS,
   fetchSiteSettings,
   fetchSiteSettingsWithMeta,
+  getCachedSiteSettings,
   invalidateSiteSettingsCache,
   normalizeSiteSettings,
   updateSiteSettings,
@@ -288,6 +289,119 @@ describe('fetchSiteSettings / fetchSiteSettingsWithMeta', () => {
     expect((await fetchSiteSettings()).active_event).toBe('navidad');
     invalidateSiteSettingsCache();
     expect((await fetchSiteSettings()).active_event).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  test('getCachedSiteSettings returns null when cold, cloned settings within TTL, and null on expiry or invalidation', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-01T00:00:00Z'));
+
+    expect(getCachedSiteSettings()).toBeNull();
+
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        success: true,
+        data: { active_event: 'christmas', event_surfaces: { notice: true, hero: true } },
+      }),
+    );
+
+    await fetchSiteSettings();
+    const cached = getCachedSiteSettings();
+    expect(cached).toEqual({
+      active_event: 'christmas',
+      event_surfaces: { notice: true, hero: true },
+    });
+
+    // Mutating returned object does not poison internal cache
+    cached!.active_event = 'mutated';
+    expect(getCachedSiteSettings()?.active_event).toBe('christmas');
+
+    // Still fresh just before TTL
+    vi.advanceTimersByTime(SITE_SETTINGS_CACHE_TTL_MS - 1);
+    expect(getCachedSiteSettings()?.active_event).toBe('christmas');
+
+    // Expired at TTL
+    vi.advanceTimersByTime(1);
+    expect(getCachedSiteSettings()).toBeNull();
+
+    // Repopulate and test explicit invalidation
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        success: true,
+        data: { active_event: 'christmas', event_surfaces: { notice: true, hero: false } },
+      }),
+    );
+    await fetchSiteSettings();
+    expect(getCachedSiteSettings()?.active_event).toBe('christmas');
+    invalidateSiteSettingsCache();
+    expect(getCachedSiteSettings()).toBeNull();
+  });
+
+  test('consumes window.__TOKKI_SETTINGS_PROMISE__ bootstrap once without extra fetch and bypasses on useCache: false', async () => {
+    window.__TOKKI_SETTINGS_PROMISE__ = Promise.resolve({
+      success: true,
+      data: { active_event: 'christmas', event_surfaces: { notice: true, hero: true } },
+    });
+
+    const boot = await fetchSiteSettingsWithMeta();
+    expect(boot).toEqual({
+      settings: {
+        active_event: 'christmas',
+        event_surfaces: { notice: true, hero: true },
+      },
+      source: 'api',
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(window.__TOKKI_SETTINGS_PROMISE__).toBeUndefined();
+
+    // Subsequent cache bypass ignores any pending bootstrap promise and hits /api/settings directly
+    invalidateSiteSettingsCache();
+    window.__TOKKI_SETTINGS_PROMISE__ = Promise.resolve({
+      success: true,
+      data: { active_event: 'stale', event_surfaces: { notice: true, hero: true } },
+    });
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        success: true,
+        data: { active_event: null, event_surfaces: { notice: true, hero: false } },
+      }),
+    );
+
+    const fresh = await fetchSiteSettingsWithMeta({ useCache: false });
+    expect(fresh.settings.active_event).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  test('falls back to /api/settings when window.__TOKKI_SETTINGS_PROMISE__ resolves null, invalid, or rejects', async () => {
+    window.__TOKKI_SETTINGS_PROMISE__ = Promise.resolve(null);
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        success: true,
+        data: { active_event: 'christmas', event_surfaces: { notice: false, hero: true } },
+      }),
+    );
+
+    const afterNull = await fetchSiteSettings();
+    expect(afterNull).toEqual({
+      active_event: 'christmas',
+      event_surfaces: { notice: false, hero: true },
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    invalidateSiteSettingsCache();
+    window.__TOKKI_SETTINGS_PROMISE__ = Promise.reject(new Error('boot failure'));
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        success: true,
+        data: { active_event: null, event_surfaces: { notice: true, hero: false } },
+      }),
+    );
+
+    const afterReject = await fetchSiteSettings();
+    expect(afterReject).toEqual({
+      active_event: null,
+      event_surfaces: { notice: true, hero: false },
+    });
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

@@ -182,9 +182,16 @@
   animation: logo-drop 0.7s var(--ease-spring) both;
 }
 
+.hero-logo-placeholder {
+  width: min(150px, 40vw);
+  aspect-ratio: 1 / 1;
+  margin: 0 auto var(--space-sm);
+  display: block;
+}
+
 @keyframes logo-drop {
-  0%   { opacity: 1; transform: translateY(-10px) scale(0.96) rotate(-2deg); }
-  60%  { transform: translateY(2px) scale(1.02) rotate(0.5deg); }
+  0%   { opacity: 0; transform: translateY(-14px) scale(0.9) rotate(-3deg); }
+  60%  { opacity: 1; transform: translateY(3px) scale(1.03) rotate(0.6deg); }
   100% { opacity: 1; transform: translateY(0) scale(1) rotate(0); }
 }
 
@@ -1224,7 +1231,8 @@
     margin-bottom: 10px;
   }
 
-  .hero-logo {
+  .hero-logo,
+  .hero-logo-placeholder {
     width: min(210px, 28vw);
     margin-bottom: var(--space-sm);
   }

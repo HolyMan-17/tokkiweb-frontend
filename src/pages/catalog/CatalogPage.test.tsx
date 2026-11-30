@@ -1,4 +1,4 @@
-import { render, screen, within, fireEvent } from '@testing-library/react';
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi } from 'vitest';
 import CatalogPage from './CatalogPage';
@@ -26,6 +26,7 @@ vi.mock('../../api/settings', () => {
   return {
     DEFAULT_SITE_SETTINGS,
     fetchSiteSettings: vi.fn().mockResolvedValue(DEFAULT_SITE_SETTINGS),
+    getCachedSiteSettings: vi.fn(() => null),
   };
 });
 
@@ -492,7 +493,7 @@ describe('CatalogPage — category quick-jump pills', () => {
 });
 
 describe('CatalogPage — hero-first skeleton loading', () => {
-  it('renderiza hero, aviso de envíos y skeletons inmediatamente mientras cargan los productos', async () => {
+  it('renderiza hero, espacio reservado del logo, aviso de envíos y skeletons inmediatamente mientras cargan los productos', async () => {
     const { fetchAllProducts } = await import('../../api/products');
     const { fetchSiteSettings } = await import('../../api/settings');
     vi.mocked(fetchAllProducts).mockReturnValueOnce(new Promise(() => {}));
@@ -505,7 +506,8 @@ describe('CatalogPage — hero-first skeleton loading', () => {
     );
 
     expect(document.querySelector('header.catalog-hero')).not.toBeNull();
-    expect(document.querySelector('img.hero-logo')).not.toBeNull();
+    expect(document.querySelector('.hero-logo-placeholder')).not.toBeNull();
+    expect(document.querySelector('img.hero-logo')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Tu tienda asiatica favorita' })).toBeInTheDocument();
     expect(screen.getByRole('note', { name: /Envíos nacionales/i })).toBeInTheDocument();
     expect(screen.queryByRole('note', { name: /Navidad/i })).toBeNull();
@@ -740,5 +742,155 @@ describe('CatalogPage — categorías destacadas sobre Todos', () => {
       (s) => s.querySelector('.category-title')?.textContent?.trim(),
     );
     expect(headings).toEqual(['Todos', 'Maquillaje']);
+  });
+});
+
+describe('CatalogPage — banner de bienvenida navideño', () => {
+  it('mantiene tokki_logo y la decoración estándar cuando active_event es null', async () => {
+    render(
+      <MemoryRouter>
+        <CatalogPage />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole('heading', { name: 'Todos' });
+    const heroLogo = document.querySelector('img.hero-logo');
+    expect(heroLogo).not.toBeNull();
+    expect(heroLogo).toHaveAttribute('src', expect.stringMatching(/tokki_logo/));
+    expect(heroLogo).not.toHaveAttribute('src', expect.stringMatching(/tokki_holiday/));
+    expect(document.querySelector('.hero-cherry')).not.toBeNull();
+    expect(document.querySelector('.hero-branch')).not.toBeNull();
+    expect(document.querySelector('.xmas-hero-drift')).toBeNull();
+  });
+
+  it('usa tokki_holiday.avif y monta ChristmasHeroSnowfall cuando active_event es christmas y hero está activo', async () => {
+    const { fetchSiteSettings } = await import('../../api/settings');
+    vi.mocked(fetchSiteSettings).mockResolvedValueOnce({
+      active_event: 'christmas',
+      event_surfaces: { notice: true, hero: true },
+    });
+
+    render(
+      <MemoryRouter>
+        <CatalogPage />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole('heading', { name: 'Todos' });
+    await waitFor(() => {
+      expect(document.querySelector('.xmas-hero-drift')).not.toBeNull();
+    });
+
+    const heroLogo = document.querySelector('img.hero-logo');
+    expect(heroLogo).not.toBeNull();
+    expect(heroLogo).toHaveAttribute('src', expect.stringMatching(/tokki_holiday/));
+    expect(heroLogo).toHaveAttribute('alt', 'Tokki Shop');
+    expect(heroLogo).toHaveAttribute('width', '420');
+    expect(heroLogo).toHaveAttribute('height', '420');
+
+    expect(document.querySelector('.xmas-hero-wreath')).not.toBeNull();
+    expect(document.querySelector('.xmas-hero-tree')).not.toBeNull();
+    expect(document.querySelector('.xmas-hero-kitty')).not.toBeNull();
+    expect(document.querySelector('.hero-cherry')).not.toBeNull();
+    expect(document.querySelector('.hero-branch')).not.toBeNull();
+    expect(document.querySelector('.hero-bubble')).toBeNull();
+    expect(document.querySelector('.hero-blob')).toBeNull();
+  });
+
+  it('mantiene tokki_logo cuando active_event es christmas pero event_surfaces.hero es false', async () => {
+    const { fetchSiteSettings } = await import('../../api/settings');
+    vi.mocked(fetchSiteSettings).mockResolvedValueOnce({
+      active_event: 'christmas',
+      event_surfaces: { notice: true, hero: false },
+    });
+
+    render(
+      <MemoryRouter>
+        <CatalogPage />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole('heading', { name: 'Todos' });
+    expect(await screen.findByRole('note', { name: /Navidad/i })).toBeInTheDocument();
+
+    const heroLogo = document.querySelector('img.hero-logo');
+    expect(heroLogo).not.toBeNull();
+    expect(heroLogo).toHaveAttribute('src', expect.stringMatching(/tokki_logo/));
+    expect(heroLogo).not.toHaveAttribute('src', expect.stringMatching(/tokki_holiday/));
+    expect(document.querySelector('.xmas-hero-drift')).toBeNull();
+  });
+
+  it('no muestra tokki_logo mientras carga settings y monta tokki_holiday directamente al resolver', async () => {
+    const { fetchSiteSettings } = await import('../../api/settings');
+    let resolveSettings!: (value: {
+      active_event: string | null;
+      event_surfaces: { notice: boolean; hero: boolean };
+    }) => void;
+    vi.mocked(fetchSiteSettings).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveSettings = resolve;
+      }),
+    );
+
+    const { container } = render(
+      <MemoryRouter>
+        <CatalogPage />
+      </MemoryRouter>,
+    );
+
+    expect(container.querySelector('.hero-logo-placeholder')).not.toBeNull();
+    expect(container.querySelector('img.hero-logo')).toBeNull();
+
+    resolveSettings({
+      active_event: 'christmas',
+      event_surfaces: { notice: true, hero: true },
+    });
+
+    await waitFor(() => {
+      expect(container.querySelector('img.hero-logo')).not.toBeNull();
+    });
+
+    expect(container.querySelector('.hero-logo-placeholder')).toBeNull();
+    const heroLogo = container.querySelector('img.hero-logo');
+    expect(heroLogo).toHaveAttribute('src', expect.stringMatching(/tokki_holiday/));
+    expect(heroLogo).not.toHaveAttribute('src', expect.stringMatching(/tokki_logo/));
+  });
+
+  it('renderiza tokki_holiday inmediatamente cuando getCachedSiteSettings tiene el cache tibio', async () => {
+    const { getCachedSiteSettings } = await import('../../api/settings');
+    vi.mocked(getCachedSiteSettings).mockReturnValueOnce({
+      active_event: 'christmas',
+      event_surfaces: { notice: true, hero: true },
+    });
+
+    const { container } = render(
+      <MemoryRouter>
+        <CatalogPage />
+      </MemoryRouter>,
+    );
+
+    expect(container.querySelector('.hero-logo-placeholder')).toBeNull();
+    const heroLogo = container.querySelector('img.hero-logo');
+    expect(heroLogo).not.toBeNull();
+    expect(heroLogo).toHaveAttribute('src', expect.stringMatching(/tokki_holiday/));
+  });
+
+  it('vuelve a tokki_logo si fetchSiteSettings rechaza', async () => {
+    const { fetchSiteSettings } = await import('../../api/settings');
+    vi.mocked(fetchSiteSettings).mockRejectedValueOnce(new Error('Settings error'));
+
+    const { container } = render(
+      <MemoryRouter>
+        <CatalogPage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(container.querySelector('img.hero-logo')).not.toBeNull();
+    });
+    expect(container.querySelector('img.hero-logo')).toHaveAttribute(
+      'src',
+      expect.stringMatching(/tokki_logo/),
+    );
   });
 });

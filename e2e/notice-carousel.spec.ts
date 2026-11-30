@@ -44,6 +44,11 @@ const CHRISTMAS_SETTINGS: MockSiteSettings = {
   event_surfaces: { notice: true, hero: false },
 };
 
+const CHRISTMAS_HERO_SETTINGS: MockSiteSettings = {
+  active_event: 'christmas',
+  event_surfaces: { notice: true, hero: true },
+};
+
 const DEFAULT_OFF_VIEWPORTS = CORE_AUDIT_VIEWPORTS.filter(
   (v) => v.name === 'mobile-360' || v.name === 'desktop-1680',
 );
@@ -361,8 +366,206 @@ test.describe('CatalogPage Notice Carousel', () => {
       await expect(region.getByRole('note', { name: /Navidad/i })).toHaveCount(0);
       await expect(region.locator('button.notice-carousel-dot')).toHaveCount(0);
       await expect(region.locator('button.notice-carousel-arrow')).toHaveCount(0);
+
+      const heroLogo = page.locator('img.hero-logo');
+      await expect(heroLogo).toHaveAttribute('src', /tokki_logo/);
+      await expect(heroLogo).not.toHaveAttribute('src', /tokki_holiday/);
+      await expect(page.locator('.xmas-hero-drift')).toHaveCount(0);
     });
   }
+
+  for (const vp of CORE_AUDIT_VIEWPORTS) {
+    test(`renders Christmas hero with optimized tokki_holiday logo and no overlap on ${vp.name}`, async ({
+      page,
+    }, testInfo) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await mockCatalogApi(page);
+      await mockSettingsApi(page, CHRISTMAS_HERO_SETTINGS);
+      await page.goto('/');
+
+      const hero = page.locator('header.catalog-hero');
+      await expect(hero).toBeVisible();
+      await expect(hero.locator('.xmas-hero-drift')).toBeVisible();
+      await expect(hero.locator('.hero-cherry')).toBeVisible();
+      await expect(hero.locator('.hero-branch')).toBeVisible();
+
+      const heroLogo = hero.locator('img.hero-logo');
+      await expect(heroLogo).toBeVisible();
+      await expect(heroLogo).toHaveAttribute('src', /tokki_holiday/);
+
+      await expect
+        .poll(
+          () =>
+            heroLogo.evaluate((el) => {
+              const img = el as HTMLImageElement;
+              const rect = img.getBoundingClientRect();
+              const ratio = rect.height > 0 ? rect.width / rect.height : 0;
+              return {
+                complete: img.complete,
+                naturalWidth: img.naturalWidth,
+                naturalHeight: img.naturalHeight,
+                ratioDiff: Math.abs(ratio - 1),
+              };
+            }),
+          { timeout: 5000 },
+        )
+        .toEqual({
+          complete: true,
+          naturalWidth: 420,
+          naturalHeight: 420,
+          ratioDiff: expect.any(Number),
+        });
+
+      const logoStats = await heroLogo.evaluate((el) => {
+        const img = el as HTMLImageElement;
+        const rect = img.getBoundingClientRect();
+        return rect.height > 0 ? Math.abs(rect.width / rect.height - 1) : 1;
+      });
+      expect(logoStats).toBeLessThanOrEqual(0.05);
+
+      const wreath = hero.locator('.xmas-hero-wreath');
+      const tree = hero.locator('.xmas-hero-tree');
+      const kitty = hero.locator('.xmas-hero-kitty');
+      await expect(wreath).toBeVisible();
+      await expect(tree).toBeVisible();
+      await expect(kitty).toBeVisible();
+
+      await expect
+        .poll(
+          () =>
+            hero.evaluate((el) => {
+              const imgs = ['.xmas-hero-wreath', '.xmas-hero-tree', '.xmas-hero-kitty'].map(
+                (sel) => el.querySelector(sel) as HTMLImageElement | null,
+              );
+              return imgs.every((img) => Boolean(img && img.complete && img.naturalWidth > 0));
+            }),
+          { timeout: 5000 },
+        )
+        .toBe(true);
+
+      const heroBox = await hero.boundingBox();
+      const wreathBox = await wreath.boundingBox();
+      const logoBox = await heroLogo.boundingBox();
+      const titleBox = await hero.locator('.hero-title').boundingBox();
+      expect(heroBox).not.toBeNull();
+      expect(wreathBox).not.toBeNull();
+      expect(logoBox).not.toBeNull();
+      expect(titleBox).not.toBeNull();
+
+      expect(wreathBox!.y).toBeLessThan(logoBox!.y);
+      expect(wreathBox!.y + wreathBox!.height).toBeLessThanOrEqual(logoBox!.y + 24);
+      expect(logoBox!.y + logoBox!.height).toBeLessThanOrEqual(titleBox!.y + 2);
+      expect(logoBox!.x).toBeGreaterThanOrEqual(heroBox!.x - 1);
+      expect(logoBox!.x + logoBox!.width).toBeLessThanOrEqual(heroBox!.x + heroBox!.width + 1);
+
+      const stacking = await hero.evaluate((el) => {
+        const parseZ = (selector: string) => {
+          const node = el.querySelector(selector);
+          return node ? Number.parseInt(getComputedStyle(node).zIndex || '0', 10) : -1;
+        };
+        return {
+          driftZ: parseZ('.xmas-hero-drift'),
+          lipZ: parseZ('.xmas-hero-drift-lip'),
+          leftCornerZ: parseZ('.xmas-hero-corner--left'),
+          rightCornerZ: parseZ('.xmas-hero-corner--right'),
+        };
+      });
+      expect(stacking.lipZ).toBeGreaterThan(stacking.driftZ);
+      expect(stacking.leftCornerZ).toBeGreaterThan(stacking.lipZ);
+      expect(stacking.rightCornerZ).toBeGreaterThan(stacking.lipZ);
+
+      const treeBox = await tree.boundingBox();
+      const kittyBox = await kitty.boundingBox();
+      expect(treeBox).not.toBeNull();
+      expect(kittyBox).not.toBeNull();
+      expect(treeBox!.y).toBeGreaterThanOrEqual(heroBox!.y);
+      expect(treeBox!.y + treeBox!.height).toBeLessThanOrEqual(heroBox!.y + heroBox!.height - 4);
+      expect(kittyBox!.y).toBeGreaterThanOrEqual(heroBox!.y);
+      expect(kittyBox!.y + kittyBox!.height).toBeLessThanOrEqual(heroBox!.y + heroBox!.height - 4);
+
+      const overflow = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth);
+
+      const heroShot = testInfo.outputPath(`xmas-hero-${vp.name}.png`);
+      await hero.screenshot({ path: heroShot });
+      await testInfo.attach(`xmas-hero-${vp.name}`, {
+        path: heroShot,
+        contentType: 'image/png',
+      });
+    });
+  }
+
+  test('mounts tokki_holiday directly with logo-drop animation and never flashes tokki_logo on startup', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const seen: string[] = [];
+      (window as unknown as { __HERO_LOGO_SRCS__?: string[] }).__HERO_LOGO_SRCS__ = seen;
+
+      const recordNode = (node: Node) => {
+        if (!(node instanceof HTMLImageElement)) return;
+        if (node.classList.contains('hero-logo')) {
+          const src = node.getAttribute('src') ?? node.currentSrc;
+          if (src) seen.push(src);
+        }
+      };
+
+      const scanTree = (root: Node) => {
+        recordNode(root);
+        if (root instanceof Element || root instanceof Document || root instanceof DocumentFragment) {
+          root.querySelectorAll('img.hero-logo').forEach(recordNode);
+        }
+      };
+
+      const observer = new MutationObserver((mutations) => {
+        for (const m of mutations) {
+          if (m.type === 'attributes') {
+            recordNode(m.target);
+          } else if (m.type === 'childList') {
+            m.addedNodes.forEach(scanTree);
+          }
+        }
+      });
+
+      observer.observe(document, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['src', 'class'],
+      });
+    });
+
+    await mockCatalogApi(page);
+    await page.route('**/api/settings', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'Cache-Control': 'public, max-age=15' },
+        body: JSON.stringify({ success: true, data: CHRISTMAS_HERO_SETTINGS }),
+      });
+    });
+
+    await page.goto('/');
+
+    const heroLogo = page.locator('header.catalog-hero img.hero-logo');
+    await expect(heroLogo).toBeVisible();
+    await expect(heroLogo).toHaveAttribute('src', /tokki_holiday/);
+
+    const seenSrcs = await page.evaluate(
+      () => (window as unknown as { __HERO_LOGO_SRCS__?: string[] }).__HERO_LOGO_SRCS__ ?? [],
+    );
+    expect(seenSrcs.length).toBeGreaterThan(0);
+    expect(seenSrcs.some((src) => /tokki_holiday/.test(src))).toBe(true);
+    expect(seenSrcs.some((src) => /tokki_logo/.test(src))).toBe(false);
+
+    const animationName = await heroLogo.evaluate((el) => getComputedStyle(el).animationName);
+    expect(animationName).toContain('logo-drop');
+  });
 
   test('toggles seasonal event from /tokki-admin/dev and reflects live on storefront', async ({
     page,
@@ -392,12 +595,24 @@ test.describe('CatalogPage Notice Carousel', () => {
     expect(settingsMock.patchBodies).toEqual([
       {
         active_event: 'christmas',
-        event_surfaces: { notice: true, hero: false },
       },
     ]);
     await expect(christmasBtn).toHaveAttribute('aria-pressed', 'true');
     await expect(standardBtn).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByRole('status')).toContainText(/Navidad/i);
+
+    const heroSwitch = page.getByRole('switch', { name: /Banner de bienvenida/i });
+    await expect(heroSwitch).toHaveAttribute('aria-checked', 'false');
+    const heroPatch = page.waitForResponse(
+      (res) => res.url().includes('/api/settings') && res.request().method() === 'PATCH',
+    );
+    await heroSwitch.click();
+    await heroPatch;
+
+    expect(settingsMock.patchBodies[1]).toEqual({
+      event_surfaces: { notice: true, hero: true },
+    });
+    await expect(heroSwitch).toHaveAttribute('aria-checked', 'true');
 
     const devtoolsShot = testInfo.outputPath('devtools-seasonal-events.png');
     await page.screenshot({ path: devtoolsShot, fullPage: true });
@@ -411,6 +626,8 @@ test.describe('CatalogPage Notice Carousel', () => {
     const region = page.getByRole('region', { name: 'Avisos de Tokki Shop' });
     await expect(region.getByRole('note', { name: /Navidad/i })).toBeVisible();
     await expect(region.getByRole('note', { name: /Envíos nacionales/i })).toBeVisible();
+    await expect(page.locator('.xmas-hero-drift')).toBeVisible();
+    await expect(page.locator('img.hero-logo')).toHaveAttribute('src', /tokki_holiday/);
 
     await page.goto('/tokki-admin/dev');
     await expect(christmasBtn).toHaveAttribute('aria-pressed', 'true');
@@ -421,7 +638,7 @@ test.describe('CatalogPage Notice Carousel', () => {
     await standardBtn.click();
     await deactivatePatch;
 
-    expect(settingsMock.patchBodies[1]).toEqual({ active_event: null });
+    expect(settingsMock.patchBodies[2]).toEqual({ active_event: null });
     await expect(standardBtn).toHaveAttribute('aria-pressed', 'true');
     await expect(christmasBtn).toHaveAttribute('aria-pressed', 'false');
   });

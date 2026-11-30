@@ -109,6 +109,7 @@ describe('DevToolsPage — Eventos de Temporada', () => {
     expect(christmasButton).toHaveAttribute('aria-pressed', 'false');
     expect(christmasButton).toHaveTextContent('Inactivo');
     expect(christmasButton).toHaveTextContent('Aviso en carrusel');
+    expect(christmasButton).toHaveTextContent('Banner de bienvenida');
 
     const storeLink = screen.getByRole('link', { name: /ver tienda/i });
     expect(storeLink).toHaveAttribute('href', '/');
@@ -142,7 +143,6 @@ describe('DevToolsPage — Eventos de Temporada', () => {
     const [patch, auth] = mockUpdateSiteSettings.mock.calls[0];
     expect(patch).toEqual({
       active_event: 'christmas',
-      event_surfaces: { notice: true, hero: false },
     });
     expect(await auth?.getToken?.()).toBe('tech-jwt-token');
 

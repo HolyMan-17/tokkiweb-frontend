@@ -1,4 +1,5 @@
 import { lazy } from 'react';
+import tokkiHolidayLogo from '../assets/tokki_holiday.avif';
 import type { SiteSettings } from '../types';
 import type {
   EventSurfaceKey,
@@ -21,6 +22,7 @@ export const SEASONAL_EVENTS: Readonly<Record<string, SeasonalEventDefinition>> 
     },
     hero: {
       Component: lazy(() => import('../pages/catalog/ChristmasHeroSnowfall')),
+      logo: tokkiHolidayLogo,
     },
   },
 };

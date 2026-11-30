@@ -12,6 +12,7 @@ export interface SeasonalNoticeSurface {
 
 export interface SeasonalHeroSurface {
   Component: LazyExoticComponent<ComponentType>;
+  logo?: string;
 }
 
 export interface SeasonalEventDefinition {

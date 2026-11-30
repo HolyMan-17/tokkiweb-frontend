@@ -10,7 +10,7 @@ import {
 import type { SeasonalEventDefinition } from './types';
 
 describe('SEASONAL_EVENTS registry', () => {
-  test('registers christmas with notice surface and no hero surface yet', () => {
+  test('registers christmas with notice and hero surfaces (including holiday logo)', () => {
     const christmas = SEASONAL_EVENTS.christmas;
     expect(christmas).toBeDefined();
     expect(christmas.id).toBe('christmas');
@@ -23,7 +23,8 @@ describe('SEASONAL_EVENTS registry', () => {
       variant: 'xmas',
     });
     expect(christmas.notice?.Component).toBeDefined();
-    expect(christmas.hero).toBeUndefined();
+    expect(christmas.hero?.Component).toBeDefined();
+    expect(christmas.hero?.logo).toMatch(/tokki_holiday/);
     expect(SEASONAL_EVENT_LIST).toContain(christmas);
   });
 });
@@ -49,8 +50,8 @@ describe('getSeasonalEvent', () => {
 describe('getAvailableSurfaces', () => {
   const DummyLazy = lazy(async () => ({ default: () => null }));
 
-  test('returns ["notice"] for christmas (no hero registered yet)', () => {
-    expect(getAvailableSurfaces(SEASONAL_EVENTS.christmas)).toEqual(['notice']);
+  test('returns ["notice", "hero"] for christmas', () => {
+    expect(getAvailableSurfaces(SEASONAL_EVENTS.christmas)).toEqual(['notice', 'hero']);
   });
 
   test('returns surface keys matching whichever surfaces are defined', () => {
@@ -120,7 +121,7 @@ describe('resolveActiveEventSurfaces', () => {
     });
   });
 
-  test('keeps showHero false for christmas even when settings.event_surfaces.hero is true', () => {
+  test('enables showHero for christmas when settings.event_surfaces.hero is true', () => {
     expect(
       resolveActiveEventSurfaces({
         active_event: 'christmas',
@@ -129,7 +130,7 @@ describe('resolveActiveEventSurfaces', () => {
     ).toEqual({
       event: SEASONAL_EVENTS.christmas,
       showNotice: true,
-      showHero: false,
+      showHero: true,
     });
   });
 

@@ -9,11 +9,16 @@ import bunnyDancingImg from '../../assets/bunny_dancing.webp';
 import cashFlyingImg from '../../assets/cash_flying.webp';
 import letterEnvelopeImg from '../../assets/letter_envelope.webp';
 import { fetchAllProducts } from '../../api/products';
-import { DEFAULT_SITE_SETTINGS, fetchSiteSettings } from '../../api/settings';
+import {
+  DEFAULT_SITE_SETTINGS,
+  fetchSiteSettings,
+  getCachedSiteSettings,
+} from '../../api/settings';
 import { resolveActiveEventSurfaces } from '../../events/registry';
+import type { ResolvedEventSurfaces } from '../../events/types';
 import { useAsync } from '../../hooks/useAsync';
 import { DEFAULT_DOC_DESCRIPTION, DEFAULT_DOC_TITLE, usePageMeta } from '../../hooks/usePageMeta';
-import type { Product } from '../../types';
+import type { Product, SiteSettings } from '../../types';
 import ProductCard from '../../components/ui/ProductCard';
 import CatalogTopNav from '../../components/layout/CatalogTopNav';
 import ErrorState from '../../components/ui/ErrorState';
@@ -454,6 +459,70 @@ function CatalogSkeleton() {
   );
 }
 
+function CatalogHero({
+  resolvedEvent,
+  isSettingsReady,
+}: {
+  resolvedEvent: ResolvedEventSurfaces;
+  isSettingsReady: boolean;
+}) {
+  const EventHeroComponent = resolvedEvent.showHero
+    ? resolvedEvent.event?.hero?.Component
+    : undefined;
+  const heroLogoSrc = resolvedEvent.showHero
+    ? (resolvedEvent.event?.hero?.logo ?? tokkiLogo)
+    : tokkiLogo;
+
+  return (
+    <header className="catalog-hero">
+      <div className="hero-bg" aria-hidden="true">
+        <span className="hero-aurora hero-aurora--one" />
+        <span className="hero-aurora hero-aurora--two" />
+        <span className="hero-aurora hero-aurora--three" />
+        {isSettingsReady && !EventHeroComponent && (
+          <>
+            <span className="hero-blob hero-blob--one" />
+            <span className="hero-blob hero-blob--two" />
+            <span className="hero-blob hero-blob--three" />
+            <span className="hero-bubble" style={{ left: '8%',  '--delay': '0s',  '--dur': '11s' } as React.CSSProperties} />
+            <span className="hero-bubble" style={{ left: '22%', '--delay': '3s',  '--dur': '13s' } as React.CSSProperties} />
+            <span className="hero-bubble" style={{ left: '41%', '--delay': '6s',  '--dur': '10s' } as React.CSSProperties} />
+            <span className="hero-bubble" style={{ left: '63%', '--delay': '1.5s','--dur': '14s' } as React.CSSProperties} />
+            <span className="hero-bubble" style={{ left: '79%', '--delay': '8s',  '--dur': '12s' } as React.CSSProperties} />
+            <span className="hero-bubble" style={{ left: '92%', '--delay': '4.5s','--dur': '11.5s' } as React.CSSProperties} />
+          </>
+        )}
+      </div>
+      {EventHeroComponent && (
+        <Suspense fallback={null}>
+          <EventHeroComponent />
+        </Suspense>
+      )}
+      <div className="hero-deco hero-deco--left">
+        <img src={cherryBlossom} alt="" className="hero-cherry" width={224} height={224} loading="lazy" decoding="async" fetchPriority="low" />
+      </div>
+      <div className="hero-deco hero-deco--right">
+        <img src={branchCherry} alt="" className="hero-branch" width={200} height={242} loading="lazy" decoding="async" fetchPriority="low" />
+      </div>
+      {isSettingsReady ? (
+        <img
+          key={heroLogoSrc}
+          src={heroLogoSrc}
+          alt="Tokki Shop"
+          className="hero-logo"
+          width={420}
+          height={420}
+          fetchPriority="high"
+        />
+      ) : (
+        <div className="hero-logo-placeholder" aria-hidden="true" />
+      )}
+      <h1 className="hero-title">Tu tienda asiatica favorita</h1>
+      <p className="hero-sub">Maquillaje • Skincare • Accesorios • Peluches • Figuras • Comida Asiatica & Más</p>
+    </header>
+  );
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function CatalogPage() {
@@ -463,15 +532,15 @@ export default function CatalogPage() {
     canonicalPath: ROUTES.home,
   });
   const { data, isLoading, isError, retry } = useAsync(fetchAllProducts, []);
-  const { data: siteSettingsData } = useAsync(fetchSiteSettings, []);
-  const siteSettings = siteSettingsData ?? DEFAULT_SITE_SETTINGS;
+  const [initialSiteSettings] = useState<SiteSettings | null>(() => getCachedSiteSettings());
+  const { data: siteSettingsData, isError: isSettingsError } = useAsync(fetchSiteSettings, []);
+  const resolvedSiteSettings = siteSettingsData ?? initialSiteSettings;
+  const isSettingsReady = resolvedSiteSettings !== null || isSettingsError;
+  const siteSettings = resolvedSiteSettings ?? DEFAULT_SITE_SETTINGS;
   const resolvedEvent = useMemo(
     () => resolveActiveEventSurfaces(siteSettings),
     [siteSettings],
   );
-  const EventHeroComponent = resolvedEvent.showHero
-    ? resolvedEvent.event?.hero?.Component
-    : undefined;
   const noticeSlides = useMemo<readonly NoticeSlide[]>(() => {
     const { event, showNotice } = resolvedEvent;
     if (!showNotice || !event?.notice) {
@@ -557,44 +626,10 @@ export default function CatalogPage() {
 
       <div className="catalog-page">
         {/* ── Hero ── */}
-        <header className="catalog-hero">
-          <div className="hero-bg" aria-hidden="true">
-            <span className="hero-aurora hero-aurora--one" />
-            <span className="hero-aurora hero-aurora--two" />
-            <span className="hero-aurora hero-aurora--three" />
-            {!EventHeroComponent && (
-              <>
-                <span className="hero-blob hero-blob--one" />
-                <span className="hero-blob hero-blob--two" />
-                <span className="hero-blob hero-blob--three" />
-                <span className="hero-bubble" style={{ left: '8%',  '--delay': '0s',  '--dur': '11s' } as React.CSSProperties} />
-                <span className="hero-bubble" style={{ left: '22%', '--delay': '3s',  '--dur': '13s' } as React.CSSProperties} />
-                <span className="hero-bubble" style={{ left: '41%', '--delay': '6s',  '--dur': '10s' } as React.CSSProperties} />
-                <span className="hero-bubble" style={{ left: '63%', '--delay': '1.5s','--dur': '14s' } as React.CSSProperties} />
-                <span className="hero-bubble" style={{ left: '79%', '--delay': '8s',  '--dur': '12s' } as React.CSSProperties} />
-                <span className="hero-bubble" style={{ left: '92%', '--delay': '4.5s','--dur': '11.5s' } as React.CSSProperties} />
-              </>
-            )}
-          </div>
-          {EventHeroComponent && (
-            <Suspense fallback={null}>
-              <EventHeroComponent />
-            </Suspense>
-          )}
-          {!EventHeroComponent && (
-            <>
-              <div className="hero-deco hero-deco--left">
-                <img src={cherryBlossom} alt="" className="hero-cherry" width={224} height={224} loading="lazy" decoding="async" fetchPriority="low" />
-              </div>
-              <div className="hero-deco hero-deco--right">
-                <img src={branchCherry} alt="" className="hero-branch" width={200} height={242} loading="lazy" decoding="async" fetchPriority="low" />
-              </div>
-            </>
-          )}
-          <img src={tokkiLogo} alt="Tokki Shop" className="hero-logo" width={420} height={420} fetchPriority="high" />
-          <h1 className="hero-title">Tu tienda asiatica favorita</h1>
-          <p className="hero-sub">Maquillaje • Skincare • Accesorios • Peluches • Figuras • Comida Asiatica & Más</p>
-        </header>
+        <CatalogHero
+          resolvedEvent={resolvedEvent}
+          isSettingsReady={isSettingsReady}
+        />
 
         {/* ── Notice carousel ── */}
         <NoticeCarousel slides={noticeSlides} />

@@ -1,177 +1,223 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import christmasTreeImg from '../../assets/christmas_tree.webp';
 import helloKittyImg from '../../assets/hello_kitty_christmas.webp';
 import snowflakeImg from '../../assets/snowflake.webp';
 import wreathImg from '../../assets/wreath.webp';
 import './ChristmasHeroSnowfall.css';
 
-interface SnowDotSpec {
+interface FallParticleBase {
   id: string;
   left: string;
-  size: string;
-  dur: string;
-  delay: string;
+  fallDur: string;
+  fallDelay: string;
+  swayDur: string;
+  swayDelay: string;
   sway: string;
   opacity: number;
   desktopOnly?: boolean;
 }
 
-interface HeroFlakeSpec {
-  id: string;
-  left: string;
+interface BokehSpec extends FallParticleBase {
   size: string;
-  dur: string;
-  delay: string;
-  sway: string;
+}
+
+interface StarSpec extends FallParticleBase {
+  size: string;
+}
+
+interface CrystalSpec extends FallParticleBase {
+  size: string;
   spin: string;
-  opacity: number;
+}
+
+interface DriftSparkleSpec {
+  id: string;
+  left: string;
+  bottom: string;
+  size: string;
+  dur: string;
+  delay: string;
   desktopOnly?: boolean;
 }
 
-const SNOW_DOTS: readonly SnowDotSpec[] = [
-  { id: 'd1', left: '3%', size: '6px', dur: '10.2s', delay: '-0.8s', sway: '14px', opacity: 0.85 },
-  { id: 'd2', left: '7%', size: '9px', dur: '9.4s', delay: '-4.9s', sway: '-16px', opacity: 0.92 },
-  { id: 'd3', left: '11%', size: '5px', dur: '13.4s', delay: '-8.2s', sway: '12px', opacity: 0.72, desktopOnly: true },
-  { id: 'd4', left: '15%', size: '8px', dur: '11.0s', delay: '-2.6s', sway: '-18px', opacity: 0.88 },
-  { id: 'd5', left: '18%', size: '4px', dur: '14.6s', delay: '-11.4s', sway: '10px', opacity: 0.7, desktopOnly: true },
-  { id: 'd6', left: '22%', size: '10px', dur: '8.8s', delay: '-5.7s', sway: '19px', opacity: 0.94 },
-  { id: 'd7', left: '25%', size: '6px', dur: '12.2s', delay: '-9.3s', sway: '-14px', opacity: 0.78 },
-  { id: 'd8', left: '29%', size: '7px', dur: '10.6s', delay: '-1.5s', sway: '16px', opacity: 0.84, desktopOnly: true },
-  { id: 'd9', left: '33%', size: '5px', dur: '13.8s', delay: '-6.8s', sway: '-12px', opacity: 0.74 },
-  { id: 'd10', left: '36%', size: '10px', dur: '8.5s', delay: '-3.4s', sway: '20px', opacity: 0.96, desktopOnly: true },
-  { id: 'd11', left: '40%', size: '6px', dur: '11.8s', delay: '-7.9s', sway: '-15px', opacity: 0.8 },
-  { id: 'd12', left: '44%', size: '8px', dur: '9.8s', delay: '-0.4s', sway: '13px', opacity: 0.86 },
-  { id: 'd13', left: '48%', size: '5px', dur: '14.2s', delay: '-10.2s', sway: '-11px', opacity: 0.68, desktopOnly: true },
-  { id: 'd14', left: '51%', size: '9px', dur: '9.2s', delay: '-4.2s', sway: '17px', opacity: 0.9 },
-  { id: 'd15', left: '55%', size: '6px', dur: '12.6s', delay: '-8.7s', sway: '-16px', opacity: 0.78 },
-  { id: 'd16', left: '59%', size: '7px', dur: '10.8s', delay: '-2.1s', sway: '14px', opacity: 0.84, desktopOnly: true },
-  { id: 'd17', left: '63%', size: '10px', dur: '8.9s', delay: '-6.1s', sway: '-20px', opacity: 0.95 },
-  { id: 'd18', left: '66%', size: '4px', dur: '15.0s', delay: '-12.6s', sway: '10px', opacity: 0.7, desktopOnly: true },
-  { id: 'd19', left: '70%', size: '7px', dur: '11.4s', delay: '-3.9s', sway: '15px', opacity: 0.82 },
-  { id: 'd20', left: '74%', size: '9px', dur: '9.6s', delay: '-7.4s', sway: '-17px', opacity: 0.9 },
-  { id: 'd21', left: '77%', size: '5px', dur: '13.2s', delay: '-1.9s', sway: '12px', opacity: 0.74, desktopOnly: true },
-  { id: 'd22', left: '81%', size: '8px', dur: '10.4s', delay: '-5.3s', sway: '-15px', opacity: 0.88 },
-  { id: 'd23', left: '85%', size: '6px', dur: '12.0s', delay: '-9.8s', sway: '18px', opacity: 0.8 },
-  { id: 'd24', left: '88%', size: '10px', dur: '8.7s', delay: '-3.1s', sway: '-19px', opacity: 0.96, desktopOnly: true },
-  { id: 'd25', left: '91%', size: '5px', dur: '14.0s', delay: '-11.1s', sway: '11px', opacity: 0.72 },
-  { id: 'd26', left: '94%', size: '8px', dur: '9.9s', delay: '-4.6s', sway: '-14px', opacity: 0.88 },
-  { id: 'd27', left: '97%', size: '6px', dur: '11.6s', delay: '-8.0s', sway: '13px', opacity: 0.82, desktopOnly: true },
-  { id: 'd28', left: '13%', size: '7px', dur: '10.9s', delay: '-6.5s', sway: '16px', opacity: 0.86 },
+const BOKEH_FLAKES: readonly BokehSpec[] = [
+  { id: 'b1', left: '4%', size: '12px', fallDur: '11.4s', fallDelay: '-1.2s', swayDur: '3.6s', swayDelay: '-0.8s', sway: '14px', opacity: 0.72 },
+  { id: 'b2', left: '12%', size: '7px', fallDur: '13.8s', fallDelay: '-6.5s', swayDur: '4.1s', swayDelay: '-1.9s', sway: '11px', opacity: 0.85 },
+  { id: 'b3', left: '19%', size: '15px', fallDur: '10.2s', fallDelay: '-4.1s', swayDur: '3.4s', swayDelay: '-2.4s', sway: '16px', opacity: 0.62, desktopOnly: true },
+  { id: 'b4', left: '27%', size: '9px', fallDur: '12.6s', fallDelay: '-8.9s', swayDur: '3.9s', swayDelay: '-0.5s', sway: '13px', opacity: 0.82 },
+  { id: 'b5', left: '34%', size: '14px', fallDur: '10.8s', fallDelay: '-2.7s', swayDur: '4.3s', swayDelay: '-3.1s', sway: '15px', opacity: 0.66, desktopOnly: true },
+  { id: 'b6', left: '42%', size: '8px', fallDur: '14.4s', fallDelay: '-9.4s', swayDur: '3.7s', swayDelay: '-1.2s', sway: '10px', opacity: 0.78 },
+  { id: 'b7', left: '51%', size: '11px', fallDur: '11.8s', fallDelay: '-5.0s', swayDur: '4.0s', swayDelay: '-2.8s', sway: '14px', opacity: 0.74 },
+  { id: 'b8', left: '59%', size: '16px', fallDur: '9.8s', fallDelay: '-7.6s', swayDur: '3.5s', swayDelay: '-0.9s', sway: '17px', opacity: 0.58, desktopOnly: true },
+  { id: 'b9', left: '67%', size: '8px', fallDur: '13.2s', fallDelay: '-3.3s', swayDur: '4.2s', swayDelay: '-2.1s', sway: '12px', opacity: 0.84 },
+  { id: 'b10', left: '74%', size: '13px', fallDur: '11.0s', fallDelay: '-10.1s', swayDur: '3.8s', swayDelay: '-1.5s', sway: '15px', opacity: 0.68 },
+  { id: 'b11', left: '82%', size: '7px', fallDur: '14.0s', fallDelay: '-4.8s', swayDur: '3.3s', swayDelay: '-0.3s', sway: '11px', opacity: 0.86, desktopOnly: true },
+  { id: 'b12', left: '88%', size: '14px', fallDur: '10.6s', fallDelay: '-1.7s', swayDur: '4.4s', swayDelay: '-2.6s', sway: '16px', opacity: 0.64 },
+  { id: 'b13', left: '94%', size: '9px', fallDur: '12.4s', fallDelay: '-7.2s', swayDur: '3.6s', swayDelay: '-1.1s', sway: '13px', opacity: 0.8, desktopOnly: true },
+  { id: 'b14', left: '46%', size: '10px', fallDur: '12.9s', fallDelay: '-11.5s', swayDur: '4.1s', swayDelay: '-3.4s', sway: '12px', opacity: 0.76 },
 ];
 
-const FAR_CRYSTALS: readonly HeroFlakeSpec[] = [
-  { id: 'fc1', left: '4%', size: '18px', dur: '14.2s', delay: '-2.1s', sway: '12px', spin: '100deg', opacity: 0.66 },
-  { id: 'fc2', left: '16%', size: '21px', dur: '12.6s', delay: '-6.8s', sway: '-14px', spin: '-115deg', opacity: 0.74 },
-  { id: 'fc3', left: '29%', size: '19px', dur: '15.0s', delay: '-9.4s', sway: '11px', spin: '95deg', opacity: 0.68, desktopOnly: true },
-  { id: 'fc4', left: '41%', size: '20px', dur: '13.4s', delay: '-4.2s', sway: '-13px', spin: '-105deg', opacity: 0.7 },
-  { id: 'fc5', left: '59%', size: '18px', dur: '15.5s', delay: '-11.2s', sway: '10px', spin: '90deg', opacity: 0.65, desktopOnly: true },
-  { id: 'fc6', left: '72%', size: '22px', dur: '12.0s', delay: '-3.5s', sway: '-15px', spin: '-120deg', opacity: 0.78 },
-  { id: 'fc7', left: '84%', size: '19px', dur: '14.6s', delay: '-7.9s', sway: '13px', spin: '110deg', opacity: 0.7, desktopOnly: true },
-  { id: 'fc8', left: '94%', size: '21px', dur: '13.0s', delay: '-1.8s', sway: '-12px', spin: '-100deg', opacity: 0.75 },
+const STAR_FLAKES: readonly StarSpec[] = [
+  { id: 's1', left: '8%', size: '11px', fallDur: '12.2s', fallDelay: '-2.4s', swayDur: '3.8s', swayDelay: '-0.7s', sway: '13px', opacity: 0.88 },
+  { id: 's2', left: '22%', size: '9px', fallDur: '14.6s', fallDelay: '-7.9s', swayDur: '4.2s', swayDelay: '-2.0s', sway: '10px', opacity: 0.82 },
+  { id: 's3', left: '31%', size: '13px', fallDur: '11.2s', fallDelay: '-5.1s', swayDur: '3.5s', swayDelay: '-1.4s', sway: '15px', opacity: 0.9, desktopOnly: true },
+  { id: 's4', left: '44%', size: '10px', fallDur: '13.4s', fallDelay: '-10.3s', swayDur: '4.0s', swayDelay: '-2.9s', sway: '12px', opacity: 0.84 },
+  { id: 's5', left: '56%', size: '12px', fallDur: '11.8s', fallDelay: '-1.5s', swayDur: '3.7s', swayDelay: '-0.4s', sway: '14px', opacity: 0.86, desktopOnly: true },
+  { id: 's6', left: '64%', size: '9px', fallDur: '14.2s', fallDelay: '-6.7s', swayDur: '4.4s', swayDelay: '-1.8s', sway: '11px', opacity: 0.8 },
+  { id: 's7', left: '77%', size: '13px', fallDur: '11.5s', fallDelay: '-8.8s', swayDur: '3.6s', swayDelay: '-2.5s', sway: '15px', opacity: 0.9 },
+  { id: 's8', left: '86%', size: '10px', fallDur: '13.0s', fallDelay: '-3.9s', swayDur: '4.1s', swayDelay: '-1.0s', sway: '12px', opacity: 0.85, desktopOnly: true },
+  { id: 's9', left: '92%', size: '11px', fallDur: '12.5s', fallDelay: '-9.6s', swayDur: '3.9s', swayDelay: '-3.2s', sway: '13px', opacity: 0.84 },
+  { id: 's10', left: '16%', size: '10px', fallDur: '13.7s', fallDelay: '-11.2s', swayDur: '4.3s', swayDelay: '-1.6s', sway: '11px', opacity: 0.82, desktopOnly: true },
 ];
 
-const NEAR_CRYSTALS: readonly HeroFlakeSpec[] = [
-  { id: 'nc1', left: '7%', size: '28px', dur: '9.2s', delay: '-1.4s', sway: '16px', spin: '135deg', opacity: 0.9 },
-  { id: 'nc2', left: '19%', size: '25px', dur: '10.6s', delay: '-5.8s', sway: '-15px', spin: '-125deg', opacity: 0.86 },
-  { id: 'nc3', left: '28%', size: '30px', dur: '8.8s', delay: '-3.1s', sway: '18px', spin: '140deg', opacity: 0.92, desktopOnly: true },
-  { id: 'nc4', left: '36%', size: '24px', dur: '11.4s', delay: '-7.6s', sway: '-14px', spin: '-115deg', opacity: 0.84 },
-  { id: 'nc5', left: '47%', size: '26px', dur: '10.2s', delay: '-9.0s', sway: '13px', spin: '120deg', opacity: 0.85, desktopOnly: true },
-  { id: 'nc6', left: '63%', size: '27px', dur: '9.8s', delay: '-4.3s', sway: '-16px', spin: '-130deg', opacity: 0.88, desktopOnly: true },
-  { id: 'nc7', left: '73%', size: '31px', dur: '8.6s', delay: '-2.0s', sway: '19px', spin: '145deg', opacity: 0.94 },
-  { id: 'nc8', left: '82%', size: '25px', dur: '11.0s', delay: '-6.5s', sway: '-15px', spin: '-120deg', opacity: 0.86 },
-  { id: 'nc9', left: '89%', size: '34px', dur: '8.2s', delay: '-0.9s', sway: '20px', spin: '150deg', opacity: 0.96, desktopOnly: true },
-  { id: 'nc10', left: '93%', size: '29px', dur: '9.4s', delay: '-5.1s', sway: '-17px', spin: '-135deg', opacity: 0.92 },
+const CRYSTAL_FLAKES: readonly CrystalSpec[] = [
+  { id: 'c1', left: '7%', size: '24px', fallDur: '10.6s', fallDelay: '-1.9s', swayDur: '3.9s', swayDelay: '-0.9s', sway: '16px', spin: '120deg', opacity: 0.88 },
+  { id: 'c2', left: '18%', size: '18px', fallDur: '13.2s', fallDelay: '-6.4s', swayDur: '4.4s', swayDelay: '-2.2s', sway: '12px', spin: '-105deg', opacity: 0.72 },
+  { id: 'c3', left: '29%', size: '26px', fallDur: '9.9s', fallDelay: '-4.2s', swayDur: '3.6s', swayDelay: '-1.5s', sway: '18px', spin: '135deg', opacity: 0.9, desktopOnly: true },
+  { id: 'c4', left: '39%', size: '19px', fallDur: '12.8s', fallDelay: '-9.1s', swayDur: '4.2s', swayDelay: '-3.0s', sway: '13px', spin: '-115deg', opacity: 0.74 },
+  { id: 'c5', left: '61%', size: '21px', fallDur: '11.8s', fallDelay: '-3.1s', swayDur: '3.8s', swayDelay: '-0.6s', sway: '14px', spin: '110deg', opacity: 0.78, desktopOnly: true },
+  { id: 'c6', left: '71%', size: '27px', fallDur: '10.2s', fallDelay: '-7.8s', swayDur: '4.0s', swayDelay: '-2.7s', sway: '17px', spin: '-140deg', opacity: 0.92 },
+  { id: 'c7', left: '81%', size: '17px', fallDur: '13.6s', fallDelay: '-5.3s', swayDur: '4.5s', swayDelay: '-1.3s', sway: '11px', spin: '95deg', opacity: 0.7, desktopOnly: true },
+  { id: 'c8', left: '89%', size: '28px', fallDur: '9.6s', fallDelay: '-2.5s', swayDur: '3.7s', swayDelay: '-2.1s', sway: '18px', spin: '145deg', opacity: 0.92 },
+  { id: 'c9', left: '95%', size: '20px', fallDur: '12.1s', fallDelay: '-8.4s', swayDur: '4.1s', swayDelay: '-0.4s', sway: '13px', spin: '-120deg', opacity: 0.76, desktopOnly: true },
 ];
 
-function HeroFlakeLayer({
-  className,
-  flakes,
-}: {
-  className: string;
-  flakes: readonly HeroFlakeSpec[];
-}) {
+const DRIFT_SPARKLES: readonly DriftSparkleSpec[] = [
+  { id: 'ds1', left: '6%', bottom: '12px', size: '10px', dur: '3.2s', delay: '-0.4s' },
+  { id: 'ds2', left: '22%', bottom: '8px', size: '8px', dur: '2.8s', delay: '-1.6s', desktopOnly: true },
+  { id: 'ds3', left: '41%', bottom: '5px', size: '9px', dur: '3.5s', delay: '-2.1s' },
+  { id: 'ds4', left: '58%', bottom: '6px', size: '7px', dur: '2.9s', delay: '-0.9s', desktopOnly: true },
+  { id: 'ds5', left: '79%', bottom: '9px', size: '8px', dur: '3.1s', delay: '-1.3s', desktopOnly: true },
+  { id: 'ds6', left: '93%', bottom: '13px', size: '10px', dur: '3.4s', delay: '-2.5s' },
+];
+
+function SnowStarSvg({ className }: { className: string }) {
   return (
-    <div className={className} aria-hidden="true">
-      {flakes.map((flake) => (
-        <img
-          key={flake.id}
-          src={snowflakeImg}
-          alt=""
-          className={
-            flake.desktopOnly
-              ? 'hero-snowflake hero-snowflake--desktop'
-              : 'hero-snowflake'
-          }
-          width={256}
-          height={256}
-          decoding="async"
-          fetchPriority="low"
-          style={
-            {
-              left: flake.left,
-              '--flake-size': flake.size,
-              '--flake-dur': flake.dur,
-              '--flake-delay': flake.delay,
-              '--flake-sway': flake.sway,
-              '--flake-spin': flake.spin,
-              '--flake-opacity': flake.opacity,
-            } as CSSProperties
-          }
-        />
-      ))}
-    </div>
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M12 1.5 L14.6 9.4 L22.5 12 L14.6 14.6 L12 22.5 L9.4 14.6 L1.5 12 L9.4 9.4 Z" />
+    </svg>
   );
 }
 
-/** Strawberry Candy-Cane Christmas hero surface: pink-to-blush gradient, candy-cane ribbon, background snow dots + pearly pixel flakes, hung wreath, and grounded lower corners. */
+function FallTrack({
+  spec,
+  children,
+}: {
+  spec: FallParticleBase;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className={
+        spec.desktopOnly ? 'xmas-fall-track xmas-fall-track--desktop' : 'xmas-fall-track'
+      }
+      style={
+        {
+          left: spec.left,
+          '--fall-dur': spec.fallDur,
+          '--fall-delay': spec.fallDelay,
+          '--flake-opacity': spec.opacity,
+        } as CSSProperties
+      }
+    >
+      <span
+        className="xmas-sway-body"
+        style={
+          {
+            '--sway-dur': spec.swayDur,
+            '--sway-delay': spec.swayDelay,
+            '--sway': spec.sway,
+          } as CSSProperties
+        }
+      >
+        {children}
+      </span>
+    </span>
+  );
+}
+
+/** Strawberry Candy-Cane Christmas hero surface: frosted sheen, S-curve kawaii snowfall, 3-layer sculpted snowbank grounding the tree & Hello Kitty, and flush heart wreath. */
 export function ChristmasHeroSnowfall() {
   return (
     <>
       <div className="xmas-hero-ribbon" aria-hidden="true" />
       <div className="xmas-hero-frost" aria-hidden="true" />
 
-      <div className="xmas-snow-dots" aria-hidden="true">
-        {SNOW_DOTS.map((dot) => (
-          <span
-            key={dot.id}
-            className={
-              dot.desktopOnly ? 'xmas-snow-dot xmas-snow-dot--desktop' : 'xmas-snow-dot'
-            }
-            style={
-              {
-                left: dot.left,
-                '--dot-size': dot.size,
-                '--dot-dur': dot.dur,
-                '--dot-delay': dot.delay,
-                '--dot-sway': dot.sway,
-                '--dot-opacity': dot.opacity,
-              } as CSSProperties
-            }
-          />
+      <div className="xmas-snow-layer" aria-hidden="true">
+        {BOKEH_FLAKES.map((orb) => (
+          <FallTrack key={orb.id} spec={orb}>
+            <span
+              className="xmas-bokeh-orb"
+              style={{ '--orb-size': orb.size } as CSSProperties}
+            />
+          </FallTrack>
+        ))}
+
+        {STAR_FLAKES.map((star) => (
+          <FallTrack key={star.id} spec={star}>
+            <span
+              className="xmas-star-wrap"
+              style={{ '--star-size': star.size } as CSSProperties}
+            >
+              <SnowStarSvg className="xmas-star-svg" />
+            </span>
+          </FallTrack>
+        ))}
+
+        {CRYSTAL_FLAKES.map((crystal) => (
+          <FallTrack key={crystal.id} spec={crystal}>
+            <img
+              src={snowflakeImg}
+              alt=""
+              className="hero-snowflake"
+              width={256}
+              height={256}
+              decoding="async"
+              fetchPriority="low"
+              style={
+                {
+                  '--flake-size': crystal.size,
+                  '--flake-spin': crystal.spin,
+                } as CSSProperties
+              }
+            />
+          </FallTrack>
         ))}
       </div>
-
-      <HeroFlakeLayer className="hero-snowfall hero-snowfall--far" flakes={FAR_CRYSTALS} />
-      <HeroFlakeLayer className="hero-snowfall hero-snowfall--near" flakes={NEAR_CRYSTALS} />
 
       <div className="xmas-hero-drift" aria-hidden="true">
         <svg
           className="xmas-hero-drift-svg"
-          viewBox="0 0 1440 72"
+          viewBox="0 0 1440 120"
           preserveAspectRatio="none"
           focusable="false"
         >
+          <defs>
+            <linearGradient id="xmas-drift-back-grad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--xmas-ice-frost)" />
+              <stop offset="100%" stopColor="var(--xmas-ice-soft)" />
+            </linearGradient>
+            <linearGradient id="xmas-drift-mid-grad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--xmas-snow)" />
+              <stop offset="100%" stopColor="var(--xmas-ice-soft)" />
+            </linearGradient>
+          </defs>
           <path
-            className="xmas-hero-drift-back"
-            d="M0,44 C180,14 360,54 580,34 C810,12 1040,52 1260,26 C1345,16 1405,22 1440,30 L1440,72 L0,72 Z"
+            fill="url(#xmas-drift-back-grad)"
+            d="M0,34 C120,16 250,24 380,54 C540,90 900,90 1060,52 C1190,22 1320,14 1440,30 L1440,120 L0,120 Z"
           />
           <path
-            className="xmas-hero-drift-front"
-            d="M0,52 C210,24 410,60 660,38 C890,18 1120,58 1320,34 C1375,28 1415,32 1440,38 L1440,72 L0,72 Z"
+            className="xmas-hero-drift-back-rim"
+            d="M0,34 C120,16 250,24 380,54 C540,90 900,90 1060,52 C1190,22 1320,14 1440,30"
+            vectorEffect="non-scaling-stroke"
+          />
+          <path
+            fill="url(#xmas-drift-mid-grad)"
+            d="M0,54 C115,40 245,44 370,74 C520,104 920,104 1070,72 C1195,42 1325,38 1440,50 L1440,120 L0,120 Z"
           />
           <path
             className="xmas-hero-drift-rim"
-            d="M0,52 C210,24 410,60 660,38 C890,18 1120,58 1320,34 C1375,28 1415,32 1440,38"
+            d="M0,54 C115,40 245,44 370,74 C520,104 920,104 1070,72 C1195,42 1325,38 1440,50"
             vectorEffect="non-scaling-stroke"
           />
         </svg>
@@ -194,8 +240,8 @@ export function ChristmasHeroSnowfall() {
           src={christmasTreeImg}
           alt=""
           className="xmas-hero-tree"
-          width={350}
-          height={550}
+          width={440}
+          height={448}
           decoding="async"
           fetchPriority="low"
         />
@@ -206,11 +252,52 @@ export function ChristmasHeroSnowfall() {
           src={helloKittyImg}
           alt=""
           className="xmas-hero-kitty"
-          width={100}
-          height={120}
+          width={300}
+          height={360}
           decoding="async"
           fetchPriority="low"
         />
+      </div>
+
+      <div className="xmas-hero-drift-lip" aria-hidden="true">
+        <svg
+          className="xmas-hero-drift-svg"
+          viewBox="0 0 1440 56"
+          preserveAspectRatio="none"
+          focusable="false"
+        >
+          <path
+            className="xmas-hero-drift-lip-fill"
+            d="M0,14 C110,10 215,18 320,32 C500,48 940,48 1120,32 C1225,18 1330,10 1440,14 L1440,56 L0,56 Z"
+          />
+          <path
+            className="xmas-hero-drift-lip-rim"
+            d="M0,14 C110,10 215,18 320,32 C500,48 940,48 1120,32 C1225,18 1330,10 1440,14"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+        {DRIFT_SPARKLES.map((glint) => (
+          <span
+            key={glint.id}
+            className={
+              glint.desktopOnly
+                ? 'xmas-drift-sparkle xmas-drift-sparkle--desktop'
+                : 'xmas-drift-sparkle'
+            }
+            style={
+              {
+                left: glint.left,
+                bottom: glint.bottom,
+                width: glint.size,
+                height: glint.size,
+                '--glint-dur': glint.dur,
+                '--glint-delay': glint.delay,
+              } as CSSProperties
+            }
+          >
+            <SnowStarSvg className="xmas-drift-sparkle-svg" />
+          </span>
+        ))}
       </div>
     </>
   );

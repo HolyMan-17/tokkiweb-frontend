@@ -31,6 +31,12 @@ export interface FetchSiteSettingsOptions {
 
 type AdminAuth = { getToken?: () => Promise<string | null> };
 
+declare global {
+  interface Window {
+    __TOKKI_SETTINGS_PROMISE__?: Promise<unknown>;
+  }
+}
+
 let cachedResult: SiteSettingsResult | null = null;
 let cachedAt = 0;
 let inFlightPromise: Promise<SiteSettingsResult> | null = null;
@@ -177,15 +183,58 @@ function setCachedSettingsResult(result: SiteSettingsResult, now = Date.now()): 
   cachedAt = now;
 }
 
+/** Returns a fresh copy of cached site settings if still within the 30s TTL, or null. */
+export function getCachedSiteSettings(now = Date.now()): SiteSettings | null {
+  return getCachedSettingsResult(now)?.settings ?? null;
+}
+
 /** Clears the in-memory settings cache and any active in-flight deduplication state. */
 export function invalidateSiteSettingsCache(): void {
   cacheVersion += 1;
   cachedResult = null;
   cachedAt = 0;
   inFlightPromise = null;
+  if (typeof window !== 'undefined') {
+    delete window.__TOKKI_SETTINGS_PROMISE__;
+  }
 }
 
-async function requestSiteSettings(): Promise<SiteSettingsResult> {
+async function consumeBootstrappedSiteSettings(): Promise<SiteSettingsResult | null> {
+  if (typeof window === 'undefined' || !window.__TOKKI_SETTINGS_PROMISE__) {
+    return null;
+  }
+  const promise = window.__TOKKI_SETTINGS_PROMISE__;
+  delete window.__TOKKI_SETTINGS_PROMISE__;
+
+  if ((import.meta.env.VITE_API_URL ?? '/api') !== '/api') {
+    return null;
+  }
+
+  try {
+    const payload = await promise;
+    if (
+      isPlainRecord(payload) &&
+      (payload.success === true || payload.success === 'true') &&
+      isPlainRecord(payload.data)
+    ) {
+      return {
+        settings: normalizeSiteSettings(payload.data),
+        source: 'api',
+      };
+    }
+  } catch {
+    // Ignore bootstrap errors and fall back to standard requestSiteSettings.
+  }
+
+  return null;
+}
+
+async function requestSiteSettings(useCache = true): Promise<SiteSettingsResult> {
+  if (useCache) {
+    const bootstrapped = await consumeBootstrappedSiteSettings();
+    if (bootstrapped) return bootstrapped;
+  }
+
   const res = await api<Partial<SiteSettings>>('/settings');
   if (res.ok) {
     return {
@@ -226,7 +275,7 @@ export async function fetchSiteSettingsWithMeta(
   }
 
   const requestVersion = cacheVersion;
-  const promise = requestSiteSettings()
+  const promise = requestSiteSettings(useCache)
     .then((result) => {
       if (result.source === 'api' && requestVersion === cacheVersion) {
         setCachedSettingsResult(result);
