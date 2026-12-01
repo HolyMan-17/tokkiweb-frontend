@@ -1,4 +1,4 @@
-import { Suspense, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, Suspense, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import './CatalogPage.css';
 import sparklesImg from '../../assets/sparkles.webp';
@@ -17,6 +17,7 @@ import {
 import { resolveActiveEventSurfaces } from '../../events/registry';
 import type { ResolvedEventSurfaces } from '../../events/types';
 import { useAsync } from '../../hooks/useAsync';
+import { useInViewport } from '../../hooks/useInViewport';
 import { DEFAULT_DOC_DESCRIPTION, DEFAULT_DOC_TITLE, usePageMeta } from '../../hooks/usePageMeta';
 import type { Product, SiteSettings } from '../../types';
 import ProductCard from '../../components/ui/ProductCard';
@@ -26,6 +27,7 @@ import { CATEGORY_ICONS } from '../../components/ui/CategoryIcons';
 import CategoryJumpBar from './CategoryJumpBar';
 import { getCategorySectionId } from './categoryJumpUtils';
 import NoticeCarousel, { type NoticeSlide } from './NoticeCarousel';
+import SmoothHeroImage from './SmoothHeroImage';
 import { CATEGORIES, slugify } from '../../constants';
 import { ROUTES } from '../../lib/routes';
 import { TOKKI_WHATSAPP_PHONE } from '../../utils/whatsapp';
@@ -459,67 +461,233 @@ function CatalogSkeleton() {
   );
 }
 
-function CatalogHero({
-  resolvedEvent,
-  isSettingsReady,
-}: {
-  resolvedEvent: ResolvedEventSurfaces;
-  isSettingsReady: boolean;
-}) {
+const STANDARD_RESOLVED_EVENT: ResolvedEventSurfaces = {
+  event: null,
+  showNotice: false,
+  showHero: false,
+};
+
+interface SeasonalSurfaceErrorBoundaryProps {
+  fallback: ReactNode;
+  children: ReactNode;
+}
+
+interface SeasonalSurfaceErrorBoundaryState {
+  hasError: boolean;
+}
+
+class SeasonalSurfaceErrorBoundary extends Component<
+  SeasonalSurfaceErrorBoundaryProps,
+  SeasonalSurfaceErrorBoundaryState
+> {
+  state: SeasonalSurfaceErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): SeasonalSurfaceErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback;
+    }
+    return this.props.children;
+  }
+}
+
+interface StorefrontSiteSettingsState {
+  isReady: boolean;
+  settings: SiteSettings;
+}
+
+function useStorefrontSiteSettings(): StorefrontSiteSettingsState {
+  const [state, setState] = useState<StorefrontSiteSettingsState>(() => {
+    const cached = getCachedSiteSettings();
+    return cached
+      ? { isReady: true, settings: cached }
+      : { isReady: false, settings: DEFAULT_SITE_SETTINGS };
+  });
+
+  useEffect(() => {
+    if (state.isReady) return;
+    let cancelled = false;
+
+    fetchSiteSettings()
+      .then((settings) => {
+        if (!cancelled) {
+          setState({ isReady: true, settings });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setState({ isReady: true, settings: DEFAULT_SITE_SETTINGS });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [state.isReady]);
+
+  return state;
+}
+
+function CatalogHeroSkeleton() {
+  return (
+    <header
+      className="catalog-hero catalog-hero--skeleton"
+      aria-busy="true"
+      aria-label="Cargando bienvenida"
+    >
+      <div className="skeleton hero-skeleton-logo" aria-hidden="true" />
+      <div className="skeleton hero-skeleton-title" aria-hidden="true" />
+      <div className="skeleton hero-skeleton-sub" aria-hidden="true" />
+    </header>
+  );
+}
+
+function NoticeSkeleton() {
+  return (
+    <section
+      className="notice-carousel notice-carousel--skeleton"
+      aria-busy="true"
+      aria-label="Cargando avisos"
+    >
+      <div className="notice-carousel-viewport" aria-hidden="true">
+        <div className="notice-carousel-track">
+          <div className="notice-carousel-slide">
+            <div className="notice-skeleton-card">
+              <div className="skeleton notice-skeleton-badge" />
+              <div className="notice-skeleton-lines">
+                <div className="skeleton notice-skeleton-line notice-skeleton-line--title" />
+                <div className="skeleton notice-skeleton-line" />
+                <div className="skeleton notice-skeleton-line notice-skeleton-line--short" />
+              </div>
+              <div className="skeleton notice-skeleton-stamp" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function CatalogHero({ resolvedEvent }: { resolvedEvent: ResolvedEventSurfaces }) {
+  const heroRef = useRef<HTMLElement>(null);
+  const isInViewport = useInViewport(heroRef);
   const EventHeroComponent = resolvedEvent.showHero
     ? resolvedEvent.event?.hero?.Component
     : undefined;
   const heroLogoSrc = resolvedEvent.showHero
     ? (resolvedEvent.event?.hero?.logo ?? tokkiLogo)
     : tokkiLogo;
+  const heroEventClass =
+    resolvedEvent.showHero && resolvedEvent.event
+      ? ` catalog-hero--${resolvedEvent.event.id}`
+      : '';
 
   return (
-    <header className="catalog-hero">
-      <div className="hero-bg" aria-hidden="true">
-        <span className="hero-aurora hero-aurora--one" />
-        <span className="hero-aurora hero-aurora--two" />
-        <span className="hero-aurora hero-aurora--three" />
-        {isSettingsReady && !EventHeroComponent && (
-          <>
-            <span className="hero-blob hero-blob--one" />
-            <span className="hero-blob hero-blob--two" />
-            <span className="hero-blob hero-blob--three" />
-            <span className="hero-bubble" style={{ left: '8%',  '--delay': '0s',  '--dur': '11s' } as React.CSSProperties} />
-            <span className="hero-bubble" style={{ left: '22%', '--delay': '3s',  '--dur': '13s' } as React.CSSProperties} />
-            <span className="hero-bubble" style={{ left: '41%', '--delay': '6s',  '--dur': '10s' } as React.CSSProperties} />
-            <span className="hero-bubble" style={{ left: '63%', '--delay': '1.5s','--dur': '14s' } as React.CSSProperties} />
-            <span className="hero-bubble" style={{ left: '79%', '--delay': '8s',  '--dur': '12s' } as React.CSSProperties} />
-            <span className="hero-bubble" style={{ left: '92%', '--delay': '4.5s','--dur': '11.5s' } as React.CSSProperties} />
-          </>
-        )}
-      </div>
-      {EventHeroComponent && (
-        <Suspense fallback={null}>
-          <EventHeroComponent />
-        </Suspense>
+    <header
+      ref={heroRef}
+      className={`catalog-hero${heroEventClass}`}
+      data-offscreen={isInViewport ? undefined : 'true'}
+    >
+      {!EventHeroComponent && (
+        <div className="hero-bg" aria-hidden="true">
+          <span className="hero-aurora hero-aurora--one" />
+          <span className="hero-aurora hero-aurora--two" />
+          <span className="hero-aurora hero-aurora--three" />
+          <span className="hero-blob hero-blob--one" />
+          <span className="hero-blob hero-blob--two" />
+          <span className="hero-blob hero-blob--three" />
+          <span className="hero-bubble" style={{ left: '8%',  '--delay': '0s',  '--dur': '11s' } as React.CSSProperties} />
+          <span className="hero-bubble" style={{ left: '22%', '--delay': '3s',  '--dur': '13s' } as React.CSSProperties} />
+          <span className="hero-bubble" style={{ left: '41%', '--delay': '6s',  '--dur': '10s' } as React.CSSProperties} />
+          <span className="hero-bubble" style={{ left: '63%', '--delay': '1.5s','--dur': '14s' } as React.CSSProperties} />
+          <span className="hero-bubble" style={{ left: '79%', '--delay': '8s',  '--dur': '12s' } as React.CSSProperties} />
+          <span className="hero-bubble" style={{ left: '92%', '--delay': '4.5s','--dur': '11.5s' } as React.CSSProperties} />
+        </div>
       )}
-      <div className="hero-deco hero-deco--left">
-        <img src={cherryBlossom} alt="" className="hero-cherry" width={224} height={224} loading="lazy" decoding="async" fetchPriority="low" />
-      </div>
-      <div className="hero-deco hero-deco--right">
-        <img src={branchCherry} alt="" className="hero-branch" width={200} height={242} loading="lazy" decoding="async" fetchPriority="low" />
-      </div>
-      {isSettingsReady ? (
-        <img
-          key={heroLogoSrc}
-          src={heroLogoSrc}
-          alt="Tokki Shop"
-          className="hero-logo"
-          width={420}
-          height={420}
-          fetchPriority="high"
+      {EventHeroComponent && <EventHeroComponent />}
+      <div className="hero-deco hero-deco--left" aria-hidden="true">
+        <SmoothHeroImage
+          src={cherryBlossom}
+          alt=""
+          className="hero-cherry"
+          width={224}
+          height={224}
+          decoding="async"
+          fetchPriority="low"
         />
-      ) : (
-        <div className="hero-logo-placeholder" aria-hidden="true" />
-      )}
+      </div>
+      <div className="hero-deco hero-deco--right" aria-hidden="true">
+        <SmoothHeroImage
+          src={branchCherry}
+          alt=""
+          className="hero-branch"
+          width={200}
+          height={242}
+          decoding="async"
+          fetchPriority="low"
+        />
+      </div>
+      <SmoothHeroImage
+        key={heroLogoSrc}
+        src={heroLogoSrc}
+        alt="Tokki Shop"
+        className="hero-logo"
+        width={420}
+        height={420}
+        fetchPriority="high"
+      />
       <h1 className="hero-title">Tu tienda asiatica favorita</h1>
       <p className="hero-sub">Maquillaje • Skincare • Accesorios • Peluches • Figuras • Comida Asiatica & Más</p>
     </header>
+  );
+}
+
+function CatalogHeroSection({
+  resolvedEvent,
+  isSettingsReady,
+}: {
+  resolvedEvent: ResolvedEventSurfaces;
+  isSettingsReady: boolean;
+}) {
+  if (!isSettingsReady) {
+    return <CatalogHeroSkeleton />;
+  }
+  return (
+    <SeasonalSurfaceErrorBoundary
+      fallback={<CatalogHero resolvedEvent={STANDARD_RESOLVED_EVENT} />}
+      key={resolvedEvent.event?.id ?? 'standard'}
+    >
+      <Suspense fallback={<CatalogHeroSkeleton />}>
+        <CatalogHero resolvedEvent={resolvedEvent} />
+      </Suspense>
+    </SeasonalSurfaceErrorBoundary>
+  );
+}
+
+function CatalogNoticeSection({
+  slides,
+  eventKey,
+  isSettingsReady,
+}: {
+  slides: readonly NoticeSlide[];
+  eventKey: string;
+  isSettingsReady: boolean;
+}) {
+  if (!isSettingsReady) {
+    return <NoticeSkeleton />;
+  }
+  return (
+    <SeasonalSurfaceErrorBoundary
+      fallback={<NoticeCarousel slides={DEFAULT_NOTICE_SLIDES} />}
+      key={eventKey}
+    >
+      <Suspense fallback={<NoticeSkeleton />}>
+        <NoticeCarousel slides={slides} />
+      </Suspense>
+    </SeasonalSurfaceErrorBoundary>
   );
 }
 
@@ -532,11 +700,7 @@ export default function CatalogPage() {
     canonicalPath: ROUTES.home,
   });
   const { data, isLoading, isError, retry } = useAsync(fetchAllProducts, []);
-  const [initialSiteSettings] = useState<SiteSettings | null>(() => getCachedSiteSettings());
-  const { data: siteSettingsData, isError: isSettingsError } = useAsync(fetchSiteSettings, []);
-  const resolvedSiteSettings = siteSettingsData ?? initialSiteSettings;
-  const isSettingsReady = resolvedSiteSettings !== null || isSettingsError;
-  const siteSettings = resolvedSiteSettings ?? DEFAULT_SITE_SETTINGS;
+  const { isReady: isSettingsReady, settings: siteSettings } = useStorefrontSiteSettings();
   const resolvedEvent = useMemo(
     () => resolveActiveEventSurfaces(siteSettings),
     [siteSettings],
@@ -552,11 +716,7 @@ export default function CatalogPage() {
         id: event.notice.id,
         label: event.notice.label,
         variant: event.notice.variant,
-        content: (
-          <Suspense fallback={null}>
-            <EventNoticeComponent />
-          </Suspense>
-        ),
+        content: <EventNoticeComponent />,
       },
       SHIPPING_SLIDE,
     ];
@@ -626,13 +786,17 @@ export default function CatalogPage() {
 
       <div className="catalog-page">
         {/* ── Hero ── */}
-        <CatalogHero
+        <CatalogHeroSection
           resolvedEvent={resolvedEvent}
           isSettingsReady={isSettingsReady}
         />
 
         {/* ── Notice carousel ── */}
-        <NoticeCarousel slides={noticeSlides} />
+        <CatalogNoticeSection
+          slides={noticeSlides}
+          eventKey={resolvedEvent.event?.id ?? 'standard'}
+          isSettingsReady={isSettingsReady}
+        />
 
         {isLoading ? (
           <CatalogSkeleton />

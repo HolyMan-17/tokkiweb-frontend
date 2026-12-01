@@ -235,7 +235,7 @@ async function auditPageLayout(
         const root = document.getElementById('root');
         if (!root || root.children.length === 0) return false;
         return !document.querySelector(
-          '.auth-gate--loading, .spinner-full-page, .spinner-container, .catalog-skeleton-wrapper, .devtools-events-loading',
+          '.auth-gate--loading, .spinner-full-page, .spinner-container, .catalog-hero--skeleton, .notice-carousel--skeleton, .catalog-skeleton-wrapper, .devtools-events-loading',
         );
       },
       undefined,

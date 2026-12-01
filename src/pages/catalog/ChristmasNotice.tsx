@@ -2,6 +2,7 @@ import cinnamorollImg from '../../assets/sanrio-cinnamoroll.webp';
 import snowmanImg from '../../assets/snowman.webp';
 import candyCaneImg from '../../assets/candy-cane.webp';
 import snowflakeImg from '../../assets/snowflake.webp';
+import SmoothHeroImage from './SmoothHeroImage';
 import './ChristmasNotice.css';
 
 interface FlakeSpec {
@@ -59,6 +60,7 @@ export function ChristmasNotice() {
         width={256}
         height={256}
         decoding="async"
+        fetchPriority="low"
       />
       <img
         src={snowflakeImg}
@@ -68,27 +70,30 @@ export function ChristmasNotice() {
         width={256}
         height={256}
         decoding="async"
+        fetchPriority="low"
       />
 
       <span className="xmas-notice-badge" aria-hidden="true">
         <span className="xmas-notice-globe">
-          <img
+          <SmoothHeroImage
             src={cinnamorollImg}
             alt=""
             className="xmas-notice-cinnamoroll"
             width={200}
             height={200}
             decoding="async"
+            fetchPriority="low"
           />
         </span>
         <span className="xmas-notice-mini">
-          <img
+          <SmoothHeroImage
             src={candyCaneImg}
             alt=""
             className="xmas-notice-cane"
             width={256}
             height={256}
             decoding="async"
+            fetchPriority="low"
           />
         </span>
       </span>
@@ -106,13 +111,14 @@ export function ChristmasNotice() {
       </div>{' '}
 
       <span className="xmas-notice-tag" aria-hidden="true">
-        <img
+        <SmoothHeroImage
           src={snowmanImg}
           alt=""
           className="xmas-notice-snowman"
           width={500}
           height={500}
           decoding="async"
+          fetchPriority="low"
         />
       </span>
     </div>

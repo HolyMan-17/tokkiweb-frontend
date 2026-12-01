@@ -624,3 +624,13 @@ a:hover { color: var(--color-primary-hover); }
 .line-item-name {
   text-transform: uppercase;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .skeleton {
+    animation: none !important;
+  }
+}

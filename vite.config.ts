@@ -20,6 +20,7 @@ function preloadFonts(): Plugin {
       const fontTargets = [
         'dynapuff-latin-700-normal',
         'sour-gummy-latin-400-normal',
+        'sour-gummy-latin-600-normal',
       ]
       const preloads: string[] = []
       if (existsSync(assetsDir)) {

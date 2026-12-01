@@ -370,6 +370,139 @@ describe('fetchSiteSettings / fetchSiteSettingsWithMeta', () => {
     const fresh = await fetchSiteSettingsWithMeta({ useCache: false });
     expect(fresh.settings.active_event).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ cache: 'no-store' });
+    expect(window.__TOKKI_SETTINGS_PROMISE__).toBeUndefined();
+  });
+
+  test('resolves structured failed bootstrap without triggering a duplicate GET /api/settings', async () => {
+    window.localStorage.setItem(
+      DEV_SETTINGS_STORAGE_KEY,
+      JSON.stringify({
+        active_event: 'christmas',
+        event_surfaces: { notice: true, hero: true },
+      }),
+    );
+    window.__TOKKI_SETTINGS_PROMISE__ = Promise.resolve({
+      ok: false,
+      status: 404,
+      body: null,
+    });
+
+    const devFallbackResult = await fetchSiteSettingsWithMeta();
+    expect(devFallbackResult).toEqual({
+      settings: {
+        active_event: 'christmas',
+        event_surfaces: { notice: true, hero: true },
+      },
+      source: 'local-fallback',
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    invalidateSiteSettingsCache();
+    window.__TOKKI_SETTINGS_PROMISE__ = Promise.resolve({
+      ok: false,
+      status: 500,
+      body: null,
+    });
+
+    const serverErrorResult = await fetchSiteSettingsWithMeta();
+    expect(serverErrorResult).toEqual({
+      settings: DEFAULT_SITE_SETTINGS,
+      source: 'default',
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    invalidateSiteSettingsCache();
+    window.__TOKKI_SETTINGS_PROMISE__ = Promise.resolve({
+      ok: true,
+      status: 200,
+      body: {
+        success: true,
+        data: { active_event: 'christmas', event_surfaces: { notice: false, hero: true } },
+      },
+    });
+
+    const okResult = await fetchSiteSettingsWithMeta();
+    expect(okResult).toEqual({
+      settings: {
+        active_event: 'christmas',
+        event_surfaces: { notice: false, hero: true },
+      },
+      source: 'api',
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test('useCache: false passes cache: no-store and clears pending inFlightPromise and __TOKKI_SETTINGS_PROMISE__', async () => {
+    let resolveStale!: (value: ReturnType<typeof jsonResponse>) => void;
+    fetchMock
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveStale = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: { active_event: 'christmas', event_surfaces: { notice: true, hero: true } },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: { active_event: 'christmas', event_surfaces: { notice: false, hero: true } },
+        }),
+      );
+
+    // Start an in-flight cached request
+    const stalePromise = fetchSiteSettingsWithMeta();
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    // Attach a stale boot promise too; { useCache: false } must clear both
+    window.__TOKKI_SETTINGS_PROMISE__ = Promise.resolve({
+      ok: true,
+      status: 200,
+      body: {
+        success: true,
+        data: { active_event: 'stale', event_surfaces: { notice: true, hero: false } },
+      },
+    });
+
+    const freshPromise = fetchSiteSettingsWithMeta({ useCache: false });
+    expect(window.__TOKKI_SETTINGS_PROMISE__).toBeUndefined();
+
+    // A subsequent cached call started while the stale request is still pending must not attach to stalePromise
+    const thirdPromise = fetchSiteSettingsWithMeta();
+
+    const freshResult = await freshPromise;
+    expect(freshResult).toEqual({
+      settings: {
+        active_event: 'christmas',
+        event_surfaces: { notice: true, hero: true },
+      },
+      source: 'api',
+    });
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({ cache: 'no-store' });
+
+    const thirdResult = await thirdPromise;
+    expect(thirdResult.settings.event_surfaces.notice).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    // Resolving the stale request must not overwrite newer cache
+    resolveStale(
+      jsonResponse({
+        success: true,
+        data: { active_event: null, event_surfaces: { notice: true, hero: false } },
+      }),
+    );
+    await stalePromise;
+    expect(getCachedSiteSettings()).toEqual({
+      active_event: 'christmas',
+      event_surfaces: { notice: false, hero: true },
+    });
   });
 
   test('falls back to /api/settings when window.__TOKKI_SETTINGS_PROMISE__ resolves null, invalid, or rejects', async () => {

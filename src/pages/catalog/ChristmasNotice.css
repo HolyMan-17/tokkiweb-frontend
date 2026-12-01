@@ -24,6 +24,7 @@
   padding: 26px 16px 16px;
   border: 2.5px solid var(--xmas-ice-mid);
   border-radius: var(--radius-card);
+  background: linear-gradient(155deg, var(--xmas-ice-soft) 0%, var(--xmas-ice-frost) 100%);
   background:
     radial-gradient(circle, color-mix(in srgb, var(--xmas-snow) 85%, transparent) 1.3px, transparent 1.9px) 0 0 / 18px 18px,
     radial-gradient(120% 90% at 0% 0%, var(--xmas-snow) 0%, transparent 55%),
@@ -68,7 +69,6 @@
   border-radius: 50%;
   background: var(--xmas-snow);
   border: 1px solid color-mix(in srgb, var(--xmas-ice-mid) 75%, transparent);
-  will-change: transform, opacity;
   animation: xmas-snow var(--dur) ease-in-out var(--delay) infinite;
 }
 
@@ -95,7 +95,6 @@
   bottom: -14px;
   opacity: 0.28;
   rotate: 12deg;
-  transform: translateZ(0);
 }
 
 .xmas-notice-flake-icon--small {
@@ -105,7 +104,6 @@
   top: 26px;
   z-index: 2;
   opacity: 0.9;
-  will-change: transform, opacity;
   animation: xmas-twinkle 5s ease-in-out infinite;
 }
 
@@ -146,7 +144,6 @@
   display: grid;
   place-items: center;
   contain: layout paint;
-  transform: translateZ(0);
 }
 
 .xmas-notice-cinnamoroll {
@@ -171,7 +168,6 @@
   box-shadow: 0 2px 0 var(--xmas-ice-mid);
   rotate: 10deg;
   contain: layout paint;
-  transform: translateZ(0);
 }
 
 .xmas-notice-cane {
@@ -248,7 +244,6 @@
   box-shadow: 0 3px 0 var(--xmas-ice-mid);
   rotate: 4deg;
   contain: layout paint;
-  transform: translateZ(0);
 }
 
 .xmas-notice-tag::before {
@@ -273,9 +268,37 @@
   display: block;
 }
 
+.xmas-notice-cinnamoroll[data-loaded='false'],
+.xmas-notice-cane[data-loaded='false'],
+.xmas-notice-snowman[data-loaded='false'] {
+  opacity: 0;
+}
+
+.xmas-notice-cinnamoroll[data-loaded='true'],
+.xmas-notice-cane[data-loaded='true'],
+.xmas-notice-snowman[data-loaded='true'] {
+  animation: xmas-notice-asset-in 0.45s var(--ease-spring) both;
+}
+
+@keyframes xmas-notice-asset-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.88) translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
 @keyframes xmas-pop {
   0% { opacity: 0; transform: translateY(10px) scale(0.96); }
-  100% { opacity: 1; transform: none; }
+  100% { opacity: 1; transform: translateZ(0); }
+}
+
+.notice-carousel-slide[data-active='false'] .xmas-flake,
+.notice-carousel-slide[data-active='false'] .xmas-notice-flake-icon--small {
+  animation-play-state: paused;
 }
 
 @media (min-width: 768px) {
@@ -353,8 +376,12 @@
 @media (prefers-reduced-motion: reduce) {
   .xmas-notice,
   .xmas-flake,
-  .xmas-notice-flake-icon--small {
+  .xmas-notice-flake-icon--small,
+  .xmas-notice-cinnamoroll,
+  .xmas-notice-cane,
+  .xmas-notice-snowman {
     animation: none !important;
+    opacity: 1 !important;
   }
 
   .xmas-notice-snowfall {

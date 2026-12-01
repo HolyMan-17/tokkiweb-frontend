@@ -239,6 +239,22 @@ describe('DevToolsPage — Eventos de Temporada', () => {
     ).toBeInTheDocument();
   });
 
+  it('muestra el aviso de valores predeterminados cuando source === "default"', async () => {
+    const defaultResult: SiteSettingsResult = {
+      settings: STANDARD_SETTINGS,
+      source: 'default',
+    };
+    mockFetchSiteSettingsWithMeta.mockResolvedValue(defaultResult);
+
+    renderPage();
+
+    expect(
+      await screen.findByText(
+        'No se pudo cargar la configuración actual del servidor; mostrando valores predeterminados.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('renderiza interruptores de superficie cuando el evento activo tiene más de una superficie', async () => {
     mockGetAvailableSurfaces.mockReturnValue(['notice', 'hero']);
     mockFetchSiteSettingsWithMeta.mockResolvedValue({

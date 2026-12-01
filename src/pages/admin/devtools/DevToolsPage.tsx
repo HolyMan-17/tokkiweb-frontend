@@ -34,6 +34,8 @@ const STANDARD_EVENT_DESCRIPTION =
   'Tienda habitual con el aviso de Envíos nacionales.';
 const LOCAL_FALLBACK_NOTICE =
   'Modo local: /api/settings aún no responde; los cambios se guardan solo en este navegador.';
+const DEFAULT_FALLBACK_NOTICE =
+  'No se pudo cargar la configuración actual del servidor; mostrando valores predeterminados.';
 const DEFAULT_SAVE_ERROR =
   'No se pudo guardar la configuración. Inténtalo de nuevo.';
 
@@ -355,10 +357,17 @@ export function DevToolsPage() {
           </Link>
         </div>
 
-        {source === 'local-fallback' && (
+        {!isLoading && source === 'local-fallback' && (
           <div className="devtools-fallback-banner">
             <span className="devtools-fallback-dot" aria-hidden="true" />
             <span>{LOCAL_FALLBACK_NOTICE}</span>
+          </div>
+        )}
+
+        {!isLoading && source === 'default' && (
+          <div className="devtools-fallback-banner">
+            <span className="devtools-fallback-dot" aria-hidden="true" />
+            <span>{DEFAULT_FALLBACK_NOTICE}</span>
           </div>
         )}
 

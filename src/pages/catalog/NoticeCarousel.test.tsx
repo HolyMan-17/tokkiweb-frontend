@@ -19,6 +19,8 @@ const TWO_SLIDES: NoticeSlide[] = [
 describe('NoticeCarousel', () => {
   const originalScrollTo = HTMLElement.prototype.scrollTo;
   const originalMatchMedia = window.matchMedia;
+  const originalIntersectionObserver = globalThis.IntersectionObserver;
+  const originalResizeObserver = globalThis.ResizeObserver;
   let scrollToSpy: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
@@ -40,6 +42,16 @@ describe('NoticeCarousel', () => {
     vi.useRealTimers();
     HTMLElement.prototype.scrollTo = originalScrollTo;
     window.matchMedia = originalMatchMedia;
+    Object.defineProperty(globalThis, 'IntersectionObserver', {
+      configurable: true,
+      writable: true,
+      value: originalIntersectionObserver,
+    });
+    Object.defineProperty(globalThis, 'ResizeObserver', {
+      configurable: true,
+      writable: true,
+      value: originalResizeObserver,
+    });
   });
 
   it('renderiza puntos de paginación con el primero activo y desplaza al hacer clic', () => {
@@ -193,5 +205,169 @@ describe('NoticeCarousel', () => {
     const dot2 = screen.getByRole('button', { name: 'Ver aviso: Envíos nacionales' });
     expect(dot1).toHaveAttribute('aria-current', 'true');
     expect(dot2).not.toHaveAttribute('aria-current');
+  });
+
+  it('omite atributos ARIA de carrusel en aviso único y los aplica con múltiples avisos', () => {
+    const { rerender } = render(<NoticeCarousel slides={[TWO_SLIDES[0]]} />);
+
+    const region = screen.getByRole('region', { name: 'Avisos de Tokki Shop' });
+    expect(region).not.toHaveAttribute('aria-roledescription');
+
+    const singleSlide = document.querySelector('.notice-carousel-slide') as HTMLElement;
+    expect(singleSlide).not.toHaveAttribute('role');
+    expect(singleSlide).not.toHaveAttribute('aria-roledescription');
+    expect(singleSlide).not.toHaveAttribute('aria-label');
+    expect(singleSlide).toHaveAttribute('data-active', 'true');
+
+    rerender(<NoticeCarousel slides={TWO_SLIDES} />);
+
+    expect(region).toHaveAttribute('aria-roledescription', 'carrusel');
+    const slides = document.querySelectorAll('.notice-carousel-slide');
+    expect(slides).toHaveLength(2);
+    expect(slides[0]).toHaveAttribute('role', 'group');
+    expect(slides[0]).toHaveAttribute('aria-roledescription', 'aviso');
+    expect(slides[0]).toHaveAttribute('aria-label', '1 de 2: Navidad en Tokki Shop');
+    expect(slides[0]).toHaveAttribute('data-active', 'true');
+    expect(slides[1]).toHaveAttribute('role', 'group');
+    expect(slides[1]).toHaveAttribute('aria-roledescription', 'aviso');
+    expect(slides[1]).toHaveAttribute('aria-label', '2 de 2: Envíos nacionales');
+    expect(slides[1]).toHaveAttribute('data-active', 'false');
+  });
+
+  it('actualiza data-active en cada slide al cambiar manualmente o por auto-avance', () => {
+    vi.useFakeTimers();
+    render(<NoticeCarousel slides={TWO_SLIDES} />);
+
+    const slides = document.querySelectorAll('.notice-carousel-slide');
+    expect(slides[0]).toHaveAttribute('data-active', 'true');
+    expect(slides[1]).toHaveAttribute('data-active', 'false');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ver aviso: Envíos nacionales' }));
+    expect(slides[0]).toHaveAttribute('data-active', 'false');
+    expect(slides[1]).toHaveAttribute('data-active', 'true');
+
+    act(() => {
+      vi.advanceTimersByTime(7000);
+    });
+    expect(slides[0]).toHaveAttribute('data-active', 'true');
+    expect(slides[1]).toHaveAttribute('data-active', 'false');
+  });
+
+  it('reinicia focusPaused en transiciones 2 -> 1 -> 2 para no bloquear el auto-avance al desmontar un control enfocado', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(<NoticeCarousel slides={TWO_SLIDES} />);
+
+    const nextBtn = screen.getByRole('button', { name: 'Siguiente aviso' });
+    const origMatches = nextBtn.matches.bind(nextBtn);
+    nextBtn.matches = (selector: string) =>
+      selector === ':focus-visible' ? true : origMatches(selector);
+
+    fireEvent.focus(nextBtn);
+    act(() => {
+      vi.advanceTimersByTime(7000);
+    });
+    // Still paused on slide 0 while keyboard focus is active
+    expect(
+      screen.getByRole('button', { name: 'Ver aviso: Navidad en Tokki Shop' }),
+    ).toHaveAttribute('aria-current', 'true');
+
+    // Unmount focused button without blur (2 -> 1 -> 2)
+    rerender(<NoticeCarousel slides={[TWO_SLIDES[0]]} />);
+    rerender(<NoticeCarousel slides={TWO_SLIDES} />);
+
+    act(() => {
+      vi.advanceTimersByTime(7000);
+    });
+    expect(
+      screen.getByRole('button', { name: 'Ver aviso: Envíos nacionales' }),
+    ).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('pausa el auto-avance y marca data-offscreen="true" cuando sale del viewport y reanuda al volver', () => {
+    vi.useFakeTimers();
+    let ioCallback: IntersectionObserverCallback | null = null;
+
+    class MockIntersectionObserver {
+      constructor(cb: IntersectionObserverCallback) {
+        ioCallback = cb;
+      }
+      observe = vi.fn();
+      disconnect = vi.fn();
+    }
+
+    Object.defineProperty(globalThis, 'IntersectionObserver', {
+      configurable: true,
+      writable: true,
+      value: MockIntersectionObserver,
+    });
+
+    render(<NoticeCarousel slides={TWO_SLIDES} />);
+    const region = screen.getByRole('region', { name: 'Avisos de Tokki Shop' });
+
+    expect(region).not.toHaveAttribute('data-offscreen');
+
+    act(() => {
+      ioCallback?.(
+        [{ isIntersecting: false } as IntersectionObserverEntry],
+        {} as IntersectionObserver,
+      );
+    });
+    expect(region).toHaveAttribute('data-offscreen', 'true');
+
+    act(() => {
+      vi.advanceTimersByTime(7000);
+    });
+    expect(
+      screen.getByRole('button', { name: 'Ver aviso: Navidad en Tokki Shop' }),
+    ).toHaveAttribute('aria-current', 'true');
+
+    act(() => {
+      ioCallback?.(
+        [{ isIntersecting: true } as IntersectionObserverEntry],
+        {} as IntersectionObserver,
+      );
+    });
+    expect(region).not.toHaveAttribute('data-offscreen');
+
+    act(() => {
+      vi.advanceTimersByTime(7000);
+    });
+    expect(
+      screen.getByRole('button', { name: 'Ver aviso: Envíos nacionales' }),
+    ).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('realinea scrollLeft al redimensionar cuando el slide activo es mayor que 0', () => {
+    let roCallback: ResizeObserverCallback | null = null;
+
+    class MockResizeObserver {
+      constructor(cb: ResizeObserverCallback) {
+        roCallback = cb;
+      }
+      observe = vi.fn();
+      disconnect = vi.fn();
+    }
+
+    Object.defineProperty(globalThis, 'ResizeObserver', {
+      configurable: true,
+      writable: true,
+      value: MockResizeObserver,
+    });
+
+    render(<NoticeCarousel slides={TWO_SLIDES} />);
+    const track = document.querySelector('.notice-carousel-track') as HTMLElement;
+    Object.defineProperty(track, 'clientWidth', { configurable: true, value: 800 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ver aviso: Envíos nacionales' }));
+
+    Object.defineProperty(track, 'clientWidth', { configurable: true, value: 640 });
+    act(() => {
+      roCallback?.(
+        [{ contentRect: { width: 640 } } as unknown as ResizeObserverEntry],
+        {} as ResizeObserver,
+      );
+    });
+
+    expect(track.scrollLeft).toBe(640);
   });
 });

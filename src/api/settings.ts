@@ -199,6 +199,35 @@ export function invalidateSiteSettingsCache(): void {
   }
 }
 
+function resolveFailedSiteSettings(
+  status: number | undefined,
+): SiteSettingsResult {
+  if (isDevMode() && isFallbackEligibleStatus(status)) {
+    return {
+      settings: readLocalDevSettings(),
+      source: 'local-fallback',
+    };
+  }
+
+  return {
+    settings: cloneSiteSettings(DEFAULT_SITE_SETTINGS),
+    source: 'default',
+  };
+}
+
+function extractValidSettingsData(
+  payload: unknown,
+): Record<string, unknown> | null {
+  if (
+    isPlainRecord(payload) &&
+    (payload.success === true || payload.success === 'true') &&
+    isPlainRecord(payload.data)
+  ) {
+    return payload.data;
+  }
+  return null;
+}
+
 async function consumeBootstrappedSiteSettings(): Promise<SiteSettingsResult | null> {
   if (typeof window === 'undefined' || !window.__TOKKI_SETTINGS_PROMISE__) {
     return null;
@@ -206,19 +235,30 @@ async function consumeBootstrappedSiteSettings(): Promise<SiteSettingsResult | n
   const promise = window.__TOKKI_SETTINGS_PROMISE__;
   delete window.__TOKKI_SETTINGS_PROMISE__;
 
-  if ((import.meta.env.VITE_API_URL ?? '/api') !== '/api') {
+  if ((import.meta.env.VITE_API_URL ?? '/api').replace(/\/+$/, '') !== '/api') {
     return null;
   }
 
   try {
     const payload = await promise;
-    if (
-      isPlainRecord(payload) &&
-      (payload.success === true || payload.success === 'true') &&
-      isPlainRecord(payload.data)
-    ) {
+    if (isPlainRecord(payload) && typeof payload.ok === 'boolean') {
+      if (payload.ok) {
+        const data = extractValidSettingsData(payload.body);
+        if (data) {
+          return {
+            settings: normalizeSiteSettings(data),
+            source: 'api',
+          };
+        }
+      }
+      const status = typeof payload.status === 'number' ? payload.status : undefined;
+      return resolveFailedSiteSettings(status);
+    }
+
+    const legacyData = extractValidSettingsData(payload);
+    if (legacyData) {
       return {
-        settings: normalizeSiteSettings(payload.data),
+        settings: normalizeSiteSettings(legacyData),
         source: 'api',
       };
     }
@@ -235,7 +275,10 @@ async function requestSiteSettings(useCache = true): Promise<SiteSettingsResult>
     if (bootstrapped) return bootstrapped;
   }
 
-  const res = await api<Partial<SiteSettings>>('/settings');
+  const res = await api<Partial<SiteSettings>>(
+    '/settings',
+    useCache ? undefined : { cache: 'no-store' },
+  );
   if (res.ok) {
     return {
       settings: normalizeSiteSettings(res.data),
@@ -243,17 +286,7 @@ async function requestSiteSettings(useCache = true): Promise<SiteSettingsResult>
     };
   }
 
-  if (isDevMode() && isFallbackEligibleStatus(res.status)) {
-    return {
-      settings: readLocalDevSettings(),
-      source: 'local-fallback',
-    };
-  }
-
-  return {
-    settings: cloneSiteSettings(DEFAULT_SITE_SETTINGS),
-    source: 'default',
-  };
+  return resolveFailedSiteSettings(res.status);
 }
 
 /** Fetches storefront site settings along with their resolution source.
@@ -272,6 +305,10 @@ export async function fetchSiteSettingsWithMeta(
     }
   } else {
     cacheVersion += 1;
+    inFlightPromise = null;
+    if (typeof window !== 'undefined') {
+      delete window.__TOKKI_SETTINGS_PROMISE__;
+    }
   }
 
   const requestVersion = cacheVersion;

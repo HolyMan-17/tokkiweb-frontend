@@ -386,6 +386,9 @@ test.describe('CatalogPage Notice Carousel', () => {
 
       const hero = page.locator('header.catalog-hero');
       await expect(hero).toBeVisible();
+      await expect(hero).toHaveClass(/catalog-hero--christmas/);
+      await expect(hero.locator('.hero-bg')).toHaveCount(0);
+      await expect(hero.locator('.hero-aurora')).toHaveCount(0);
       await expect(hero.locator('.xmas-hero-drift')).toBeVisible();
       await expect(hero.locator('.hero-cherry')).toBeVisible();
       await expect(hero.locator('.hero-branch')).toBeVisible();
@@ -469,11 +472,18 @@ test.describe('CatalogPage Notice Carousel', () => {
           lipZ: parseZ('.xmas-hero-drift-lip'),
           leftCornerZ: parseZ('.xmas-hero-corner--left'),
           rightCornerZ: parseZ('.xmas-hero-corner--right'),
+          logoZ: parseZ('img.hero-logo'),
+          wreathWrapZ: parseZ('.xmas-hero-wreath-wrap'),
         };
       });
       expect(stacking.lipZ).toBeGreaterThan(stacking.driftZ);
       expect(stacking.leftCornerZ).toBeGreaterThan(stacking.lipZ);
       expect(stacking.rightCornerZ).toBeGreaterThan(stacking.lipZ);
+      expect(stacking.logoZ).toBe(4);
+      expect(stacking.logoZ).toBeGreaterThan(stacking.leftCornerZ);
+      expect(stacking.logoZ).toBeGreaterThan(stacking.rightCornerZ);
+      expect(stacking.wreathWrapZ).toBe(5);
+      expect(stacking.wreathWrapZ).toBeGreaterThan(stacking.logoZ);
 
       const treeBox = await tree.boundingBox();
       const kittyBox = await kitty.boundingBox();
@@ -483,6 +493,12 @@ test.describe('CatalogPage Notice Carousel', () => {
       expect(treeBox!.y + treeBox!.height).toBeLessThanOrEqual(heroBox!.y + heroBox!.height - 4);
       expect(kittyBox!.y).toBeGreaterThanOrEqual(heroBox!.y);
       expect(kittyBox!.y + kittyBox!.height).toBeLessThanOrEqual(heroBox!.y + heroBox!.height - 4);
+
+      if (vp.name === 'mobile-360') {
+        expect(heroBox!.height).toBeLessThanOrEqual(435);
+        expect(treeBox!.y).toBeGreaterThanOrEqual(titleBox!.y + titleBox!.height);
+        expect(kittyBox!.y).toBeGreaterThanOrEqual(titleBox!.y + titleBox!.height);
+      }
 
       const overflow = await page.evaluate(() => ({
         scrollWidth: document.documentElement.scrollWidth,
@@ -499,36 +515,51 @@ test.describe('CatalogPage Notice Carousel', () => {
     });
   }
 
-  test('mounts tokki_holiday directly with logo-drop animation and never flashes tokki_logo on startup', async ({
+  test('mounts full hero and notice skeletons during load, transitions atomically to animated Christmas assets, and never flashes standard assets', async ({
     page,
   }) => {
     await page.addInitScript(() => {
-      const seen: string[] = [];
-      (window as unknown as { __HERO_LOGO_SRCS__?: string[] }).__HERO_LOGO_SRCS__ = seen;
+      const obs = {
+        sawHeroSkeleton: false,
+        sawNoticeSkeleton: false,
+        heroLogoSrcs: [] as string[],
+        sawSoloShippingNotice: false,
+      };
+      (window as unknown as { __STARTUP_OBSERVATIONS__?: typeof obs }).__STARTUP_OBSERVATIONS__ =
+        obs;
 
-      const recordNode = (node: Node) => {
+      const recordLogo = (node: Node) => {
         if (!(node instanceof HTMLImageElement)) return;
         if (node.classList.contains('hero-logo')) {
           const src = node.getAttribute('src') ?? node.currentSrc;
-          if (src) seen.push(src);
+          if (src) obs.heroLogoSrcs.push(src);
         }
       };
 
       const scanTree = (root: Node) => {
-        recordNode(root);
+        recordLogo(root);
         if (root instanceof Element || root instanceof Document || root instanceof DocumentFragment) {
-          root.querySelectorAll('img.hero-logo').forEach(recordNode);
+          root.querySelectorAll('img.hero-logo').forEach(recordLogo);
+        }
+      };
+
+      const checkDomState = () => {
+        if (document.querySelector('.catalog-hero--skeleton')) obs.sawHeroSkeleton = true;
+        if (document.querySelector('.notice-carousel--skeleton')) obs.sawNoticeSkeleton = true;
+        if (document.querySelector('.catalog-shipping') && !document.querySelector('.xmas-notice')) {
+          obs.sawSoloShippingNotice = true;
         }
       };
 
       const observer = new MutationObserver((mutations) => {
         for (const m of mutations) {
           if (m.type === 'attributes') {
-            recordNode(m.target);
+            recordLogo(m.target);
           } else if (m.type === 'childList') {
             m.addedNodes.forEach(scanTree);
           }
         }
+        checkDomState();
       });
 
       observer.observe(document, {
@@ -541,7 +572,7 @@ test.describe('CatalogPage Notice Carousel', () => {
 
     await mockCatalogApi(page);
     await page.route('**/api/settings', async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 250));
+      await new Promise((resolve) => setTimeout(resolve, 300));
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -552,19 +583,79 @@ test.describe('CatalogPage Notice Carousel', () => {
 
     await page.goto('/');
 
-    const heroLogo = page.locator('header.catalog-hero img.hero-logo');
-    await expect(heroLogo).toBeVisible();
+    const hero = page.locator('header.catalog-hero:not(.catalog-hero--skeleton)');
+    await expect(hero).toBeVisible();
+    await expect(hero).toHaveClass(/catalog-hero--christmas/);
+    await expect(hero).not.toHaveAttribute('data-offscreen', 'true');
+    await expect(hero.locator('.hero-bg')).toHaveCount(0);
+    await expect(hero.locator('.hero-aurora')).toHaveCount(0);
+    await expect(hero.locator('.xmas-hero-drift')).toBeVisible();
+
+    const heroLogo = hero.locator('img.hero-logo');
     await expect(heroLogo).toHaveAttribute('src', /tokki_holiday/);
 
-    const seenSrcs = await page.evaluate(
-      () => (window as unknown as { __HERO_LOGO_SRCS__?: string[] }).__HERO_LOGO_SRCS__ ?? [],
-    );
-    expect(seenSrcs.length).toBeGreaterThan(0);
-    expect(seenSrcs.some((src) => /tokki_holiday/.test(src))).toBe(true);
-    expect(seenSrcs.some((src) => /tokki_logo/.test(src))).toBe(false);
+    for (const selector of [
+      'img.hero-logo',
+      '.xmas-hero-wreath',
+      '.xmas-hero-tree',
+      '.xmas-hero-kitty',
+      '.hero-cherry',
+      '.hero-branch',
+    ]) {
+      await expect(hero.locator(selector)).toHaveAttribute('data-loaded', 'true');
+    }
 
-    const animationName = await heroLogo.evaluate((el) => getComputedStyle(el).animationName);
-    expect(animationName).toContain('logo-drop');
+    const observations = await page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            __STARTUP_OBSERVATIONS__?: {
+              sawHeroSkeleton: boolean;
+              sawNoticeSkeleton: boolean;
+              heroLogoSrcs: string[];
+              sawSoloShippingNotice: boolean;
+            };
+          }
+        ).__STARTUP_OBSERVATIONS__,
+    );
+
+    expect(observations?.sawHeroSkeleton).toBe(true);
+    expect(observations?.sawNoticeSkeleton).toBe(true);
+    expect(observations?.sawSoloShippingNotice).toBe(false);
+    expect(observations?.heroLogoSrcs.length ?? 0).toBeGreaterThan(0);
+    expect(observations?.heroLogoSrcs.some((src) => /tokki_holiday/.test(src))).toBe(true);
+    expect(observations?.heroLogoSrcs.some((src) => /tokki_logo/.test(src))).toBe(false);
+
+    const animations = await hero.evaluate((el) => {
+      const anim = (selector: string) => {
+        const node = el.querySelector(selector);
+        return node ? getComputedStyle(node).animationName : '';
+      };
+      return {
+        logo: anim('img.hero-logo'),
+        wreath: anim('.xmas-hero-wreath'),
+        tree: anim('.xmas-hero-tree'),
+        kitty: anim('.xmas-hero-kitty'),
+        cherry: anim('.hero-cherry'),
+        branch: anim('.hero-branch'),
+        drift: anim('.xmas-hero-drift'),
+      };
+    });
+
+    expect(animations.logo).toContain('logo-drop');
+    expect(animations.wreath).toContain('xmas-wreath-drop');
+    expect(animations.tree).toContain('xmas-ornament-pop');
+    expect(animations.kitty).toContain('xmas-ornament-pop');
+    expect(animations.cherry).toContain('hero-deco-bloom');
+    expect(animations.branch).toContain('hero-deco-bloom');
+    expect(animations.drift).toContain('xmas-drift-rise');
+
+    // Scroll down past the hero and verify offscreen pausing attribute toggles cleanly
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+    await expect(hero).toHaveAttribute('data-offscreen', 'true');
+
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await expect(hero).not.toHaveAttribute('data-offscreen', 'true');
   });
 
   test('toggles seasonal event from /tokki-admin/dev and reflects live on storefront', async ({
