@@ -6,6 +6,7 @@ import { useAsync } from '../../hooks/useAsync';
 import { DEFAULT_DOC_DESCRIPTION, usePageMeta } from '../../hooks/usePageMeta';
 import { buildProductJsonLd } from '../../utils/structuredData';
 import { formatEffectivePrice } from '../../utils/pricing';
+import { isProductAvailable } from '../../utils/stock';
 import { useCartActions } from '../../context/CartContext';
 import { ROUTES } from '../../lib/routes';
 import QuantitySelector from '../../components/ui/QuantitySelector';
@@ -96,7 +97,10 @@ export default function ProductDetailPage() {
     );
   }
 
+  const available = isProductAvailable(product);
+
   const handleAddToCart = () => {
+    if (!available) return;
     addItem(product, quantity);
     triggerToast('¡Agregado al carrito!', beatingHeart);
   };
@@ -182,7 +186,7 @@ export default function ProductDetailPage() {
         </div>
         
         <div className="product-badges">
-          {product.in_stock ? (
+          {available ? (
             <span className="badge badge-stock">En stock ({product.qty_available})</span>
           ) : (
             <span className="badge badge-out-of-stock">Agotado</span>
@@ -193,7 +197,7 @@ export default function ProductDetailPage() {
           {product.product_description}
         </p>
 
-        {product.in_stock && (
+        {available && (
           <div className="quantity-section">
             <span className="form-label">Cantidad</span>
             <QuantitySelector
@@ -208,10 +212,10 @@ export default function ProductDetailPage() {
         <div className="action-section">
           <button
             className="btn btn-primary btn-lg btn-block"
-            disabled={!product.in_stock}
+            disabled={!available}
             onClick={handleAddToCart}
           >
-            {product.in_stock ? 'Agregar al carrito' : 'Producto agotado'}
+            {available ? 'Agregar al carrito' : 'Producto agotado'}
           </button>
         </div>
       </div>

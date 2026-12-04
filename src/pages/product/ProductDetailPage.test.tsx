@@ -253,4 +253,23 @@ describe('ProductDetailPage — temporizador del toast', () => {
     expect(screen.getByText('-25%')).toHaveClass('tokki-price__badge');
     expect(document.title).toBe('Gloss Fresa — $15.00 | Tokki Shop');
   });
+
+  it('muestra Agotado, oculta el selector de cantidad y deshabilita el botón cuando el producto no tiene disponibilidad en acceso directo', async () => {
+    mockFetchAllProducts.mockResolvedValue([
+      {
+        ...product,
+        qty_available: 0,
+        in_stock: true,
+      },
+    ]);
+
+    renderPage();
+    await act(async () => {});
+
+    expect(screen.getByText('Agotado')).toHaveClass('badge', 'badge-out-of-stock');
+    expect(screen.queryByText(/en stock/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Cantidad')).not.toBeInTheDocument();
+    const btn = screen.getByRole('button', { name: 'Producto agotado' });
+    expect(btn).toBeDisabled();
+  });
 });

@@ -669,15 +669,17 @@ describe('server/og-server.mjs — Request Handler & Endpoints', () => {
     expect(res._getHeaders()['Location']).toBe('/categorias/maquillaje?sort=price');
   });
 
-  it('genera /sitemap.xml dinámico con productos y categorías pobladas, y hace fallback si falla el backend', async () => {
+  it('genera /sitemap.xml dinámico con productos y categorías pobladas, excluye agotados y hace fallback si falla el backend', async () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
       json: async () => ({
         success: true,
         data: [
-          { product_id: 10, category: 'Maquillaje' },
-          { product_id: 25, category: 'Dulces & Comida Asiatica' },
+          { product_id: 10, category: 'Maquillaje', in_stock: true, qty_available: 5 },
+          { product_id: 25, category: 'Dulces & Comida Asiatica', in_stock: true, qty_available: 5 },
+          { product_id: 30, category: 'Skincare', in_stock: false, qty_available: 0 },
+          { product_id: 31, category: 'Maquillaje', in_stock: true, qty_available: 0 },
         ],
       }),
     }) as unknown as typeof fetch;
@@ -697,6 +699,8 @@ describe('server/og-server.mjs — Request Handler & Endpoints', () => {
     );
     expect(xml).toContain('<loc>https://www.tokkishopve.com/products/25</loc>');
     expect(xml).toContain('<loc>https://www.tokkishopve.com/products/10</loc>');
+    expect(xml).not.toContain('/products/30');
+    expect(xml).not.toContain('/products/31');
     expect(xml).not.toContain('/categorias/skincare');
 
     // Fallback to static sitemap when backend fails and cache is empty

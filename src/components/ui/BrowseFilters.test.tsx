@@ -4,11 +4,9 @@ import { describe, it, expect, vi } from 'vitest';
 import BrowseFilters from './BrowseFilters';
 
 describe('BrowseFilters', () => {
-  it('renderiza la fila de filtros con los pills de stock y el select de orden', () => {
+  it('renderiza el selector de orden sin botones de filtro de stock', () => {
     render(
       <BrowseFilters
-        stockOnly={false}
-        onStockOnlyChange={vi.fn()}
         sort="recent"
         onSortChange={vi.fn()}
       />,
@@ -16,25 +14,35 @@ describe('BrowseFilters', () => {
 
     const filters = document.querySelector('.category-filters');
     expect(filters).not.toBeNull();
-
-    const filtersLeft = filters?.querySelector('.filters-left');
-    expect(filtersLeft).not.toBeNull();
-
-    const pills = filtersLeft?.querySelectorAll('button.category-stock-pill');
-    expect(pills).toHaveLength(2);
-    expect(pills?.[0].textContent).toBe('Todos');
-    expect(pills?.[1].textContent).toBe('En stock ✓');
+    expect(filters?.querySelector('.filters-left')).toBeNull();
+    expect(filters?.querySelectorAll('button.category-stock-pill')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'En stock ✓' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Todos' })).not.toBeInTheDocument();
+    expect(filters?.querySelector('.category-result-count')).toBeNull();
 
     const select = screen.getByRole('combobox', { name: 'Ordenar productos' });
     expect(select).toHaveClass('sort-select');
     expect(filters?.querySelector('select.sort-select')).toBe(select);
   });
 
+  it('renderiza resultCount dentro de .category-filters cuando se proporciona', () => {
+    render(
+      <BrowseFilters
+        sort="recent"
+        onSortChange={vi.fn()}
+        resultCount="12 productos"
+      />,
+    );
+
+    const filters = document.querySelector('.category-filters');
+    const count = filters?.querySelector('p.category-result-count');
+    expect(count).not.toBeNull();
+    expect(count).toHaveTextContent('12 productos');
+  });
+
   it('expone las opciones de orden con sus valores y etiquetas', () => {
     render(
       <BrowseFilters
-        stockOnly={false}
-        onStockOnlyChange={vi.fn()}
         sort="recent"
         onSortChange={vi.fn()}
       />,
@@ -57,66 +65,12 @@ describe('BrowseFilters', () => {
     ]);
   });
 
-  it('marca como activo el pill "Todos" cuando stockOnly es false', () => {
-    render(
-      <BrowseFilters
-        stockOnly={false}
-        onStockOnlyChange={vi.fn()}
-        sort="recent"
-        onSortChange={vi.fn()}
-      />,
-    );
-
-    const [todos, enStock] = screen.getAllByRole('button');
-    expect(todos).toHaveClass('category-stock-pill', 'active');
-    expect(enStock).toHaveClass('category-stock-pill');
-    expect(enStock).not.toHaveClass('active');
-  });
-
-  it('marca como activo el pill "En stock ✓" cuando stockOnly es true', () => {
-    render(
-      <BrowseFilters
-        stockOnly
-        onStockOnlyChange={vi.fn()}
-        sort="recent"
-        onSortChange={vi.fn()}
-      />,
-    );
-
-    const [todos, enStock] = screen.getAllByRole('button');
-    expect(todos).toHaveClass('category-stock-pill');
-    expect(todos).not.toHaveClass('active');
-    expect(enStock).toHaveClass('category-stock-pill', 'active');
-  });
-
-  it('notifica el cambio de filtro de stock a la página', async () => {
-    const user = userEvent.setup();
-    const onStockOnlyChange = vi.fn();
-
-    render(
-      <BrowseFilters
-        stockOnly={false}
-        onStockOnlyChange={onStockOnlyChange}
-        sort="recent"
-        onSortChange={vi.fn()}
-      />,
-    );
-
-    await user.click(screen.getByRole('button', { name: 'En stock ✓' }));
-    expect(onStockOnlyChange).toHaveBeenCalledWith(true);
-
-    await user.click(screen.getByRole('button', { name: 'Todos' }));
-    expect(onStockOnlyChange).toHaveBeenCalledWith(false);
-  });
-
   it('notifica el cambio de orden a la página', async () => {
     const user = userEvent.setup();
     const onSortChange = vi.fn();
 
     render(
       <BrowseFilters
-        stockOnly={false}
-        onStockOnlyChange={vi.fn()}
         sort="recent"
         onSortChange={onSortChange}
       />,

@@ -28,7 +28,7 @@ const MOCK_PRODUCTS: Product[] = [
   {
     product_id: 3,
     product_name: 'Peluche Conejito Rosa',
-    category: 'Peluches y Figuras',
+    category: 'Peluches',
     product_price: '15.00',
     product_description: 'Peluche suave y esponjoso',
     qty_available: 0,
@@ -61,9 +61,7 @@ vi.mock('../../context/CartContext', () => ({
 }));
 
 describe('AllProductsPage — orden "Más recientes" (default)', () => {
-  it('muestra primero el producto con mayor product_id aunque llegue al final del arreglo', async () => {
-    // MOCK_PRODUCTS está en orden de inserción: Peluche Conejito Rosa (id 3,
-    // el más nuevo) es el ÚLTIMO elemento, como lo devuelve el backend.
+  it('muestra primero el producto disponible con mayor product_id y oculta los agotados', async () => {
     render(
       <MemoryRouter initialEntries={['/productos']}>
         <Routes>
@@ -75,19 +73,20 @@ describe('AllProductsPage — orden "Más recientes" (default)', () => {
     const select = await screen.findByRole('combobox', { name: 'Ordenar productos' });
     expect(select).toHaveValue('recent');
 
-    const nuevos = await screen.findAllByText('Peluche Conejito Rosa');
+    const nuevos = await screen.findAllByText('Bálsamo Labial Bunny');
     const viejos = await screen.findAllByText('Mochi Fresa Cream');
     expect(nuevos.length).toBeGreaterThan(0);
     expect(viejos.length).toBeGreaterThan(0);
+    expect(screen.queryByText('Peluche Conejito Rosa')).not.toBeInTheDocument();
 
-    // En el DOM, el más nuevo (id 3) debe aparecer ANTES que el más viejo (id 1).
+    // En el DOM, el disponible más nuevo (id 2) debe aparecer ANTES que el más viejo (id 1).
     expect(nuevos[0].compareDocumentPosition(viejos[0])).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING
     );
   });
 });
 
-describe('AllProductsPage — URL ?q= sync', () => {
+describe('AllProductsPage — URL ?q= sync y filtro de agotados', () => {
   it('pre-populates search query and filters products when loaded with ?q=mochi', async () => {
     render(
       <MemoryRouter initialEntries={['/productos?q=mochi']}>
@@ -119,7 +118,21 @@ describe('AllProductsPage — URL ?q= sync', () => {
     expect(screen.queryByText('Mochi Fresa Cream')).not.toBeInTheDocument();
   });
 
-  it('renders all products when no query parameter is present', async () => {
+  it('no muestra productos agotados aunque coincidan con ?q=peluche', async () => {
+    render(
+      <MemoryRouter initialEntries={['/productos?q=peluche']}>
+        <Routes>
+          <Route path="/productos" element={<AllProductsPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('No encontramos productos')).toBeInTheDocument();
+    expect(screen.queryByText('Peluche Conejito Rosa')).not.toBeInTheDocument();
+    expect(screen.getByText('Mostrando 0 de 2 productos')).toBeInTheDocument();
+  });
+
+  it('renders only available products and omits stock filter buttons when no query parameter is present', async () => {
     render(
       <MemoryRouter initialEntries={['/productos']}>
         <Routes>
@@ -130,7 +143,10 @@ describe('AllProductsPage — URL ?q= sync', () => {
 
     expect(await screen.findByText('Mochi Fresa Cream')).toBeInTheDocument();
     expect(screen.getByText('Bálsamo Labial Bunny')).toBeInTheDocument();
-    expect(screen.getByText('Peluche Conejito Rosa')).toBeInTheDocument();
+    expect(screen.queryByText('Peluche Conejito Rosa')).not.toBeInTheDocument();
+    expect(screen.getByText('2 productos')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'En stock ✓' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Todos' })).not.toBeInTheDocument();
   });
 
   it('updates the filter and clears query when clear button is clicked', async () => {
@@ -150,6 +166,6 @@ describe('AllProductsPage — URL ?q= sync', () => {
 
     expect(screen.getByText('Mochi Fresa Cream')).toBeInTheDocument();
     expect(screen.getByText('Bálsamo Labial Bunny')).toBeInTheDocument();
-    expect(screen.getByText('Peluche Conejito Rosa')).toBeInTheDocument();
+    expect(screen.queryByText('Peluche Conejito Rosa')).not.toBeInTheDocument();
   });
 });

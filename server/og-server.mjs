@@ -626,6 +626,7 @@ export function buildSitemapXml(products, siteUrl = DEFAULT_SITE_URL) {
   const seenIds = new Set();
 
   for (const row of products) {
+    if (!isProductInStock(row)) continue;
     if (row && typeof row.category === 'string') {
       const slug = slugifyCategory(row.category);
       if (KNOWN_CATEGORY_SLUGS.has(slug)) {

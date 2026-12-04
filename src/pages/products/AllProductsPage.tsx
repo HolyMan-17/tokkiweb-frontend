@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useDeferredValue } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import '../category/CategoryPage.css'; // shared browse styles (search/sort/stock/grid)
+import '../category/CategoryPage.css'; // shared browse styles (search/sort/grid)
 import { fetchAllProducts } from '../../api/products';
 import { useAsync } from '../../hooks/useAsync';
 import { usePageMeta } from '../../hooks/usePageMeta';
@@ -12,6 +12,7 @@ import BrowseFilters from '../../components/ui/BrowseFilters';
 import { ROUTES } from '../../lib/routes';
 import { matchesSearch } from '../../utils/productSearch';
 import { sortProducts, type SortOption } from '../../utils/productSort';
+import { filterAvailableProducts } from '../../utils/stock';
 import sparklesImg from '../../assets/sparkles.webp';
 
 const SEARCH_SVG = (
@@ -31,7 +32,7 @@ const CLEAR_SVG = (
 );
 
 // "Ver más" page for the catalog's "Todos" section — browsable grid of the
-// whole inventory with the same search / stock / sort controls as category
+// whole inventory with the same search / sort controls as category
 // pages (styles are shared via CategoryPage.css).
 export default function AllProductsPage() {
   usePageMeta({
@@ -41,7 +42,7 @@ export default function AllProductsPage() {
     canonicalPath: ROUTES.allProducts,
   });
   const { data, isLoading, isError, retry } = useAsync(fetchAllProducts, []);
-  const allProducts = useMemo(() => data ?? [], [data]);
+  const allProducts = useMemo(() => filterAvailableProducts(data ?? []), [data]);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get('q') ?? '';
@@ -65,7 +66,6 @@ export default function AllProductsPage() {
   );
   const deferredQuery = useDeferredValue(query);
   const [sort, setSort] = useState<SortOption>('recent');
-  const [stockOnly, setStockOnly] = useState(false);
 
   const filtered = useMemo(() => {
     let result = [...allProducts];
@@ -75,24 +75,21 @@ export default function AllProductsPage() {
       result = result.filter(p => matchesSearch(p, deferredQuery));
     }
 
-    // Stock filter
-    if (stockOnly) {
-      result = result.filter(p => p.in_stock && p.qty_available > 0);
-    }
-
     // Sort
     result = sortProducts(result, sort);
 
     return result;
-  }, [allProducts, deferredQuery, sort, stockOnly]);
+  }, [allProducts, deferredQuery, sort]);
 
-  const hasActiveFilters = query.trim() !== '' || stockOnly || sort !== 'recent';
+  const hasActiveFilters = query.trim() !== '' || sort !== 'recent';
   const isFiltered = filtered.length !== allProducts.length;
+  const resultCountLabel = isFiltered
+    ? `Mostrando ${filtered.length} de ${allProducts.length} productos`
+    : `${allProducts.length} productos`;
 
   const clearFilters = () => {
     setQuery('');
     setSort('recent');
-    setStockOnly(false);
   };
 
   if (isLoading) {
@@ -151,18 +148,10 @@ export default function AllProductsPage() {
 
         {/* Filters row */}
         <BrowseFilters
-          stockOnly={stockOnly}
-          onStockOnlyChange={setStockOnly}
           sort={sort}
           onSortChange={setSort}
+          resultCount={resultCountLabel}
         />
-
-        {/* Result count */}
-        <p className="category-result-count">
-          {isFiltered
-            ? `Mostrando ${filtered.length} de ${allProducts.length} productos`
-            : `${allProducts.length} productos`}
-        </p>
 
         {/* Grid or empty state */}
         {filtered.length > 0 ? (
@@ -177,7 +166,11 @@ export default function AllProductsPage() {
           <div className="category-no-results">
             <span className="no-results-icon">🔍</span>
             <h2 className="no-results-title">No encontramos productos</h2>
-            <p className="no-results-sub">Intenta con otra búsqueda o cambia los filtros</p>
+            <p className="no-results-sub">
+              {allProducts.length === 0
+                ? 'Por ahora no hay productos disponibles'
+                : 'Intenta con otra búsqueda'}
+            </p>
             {hasActiveFilters && (
               <button className="btn btn-outline no-results-clear" onClick={clearFilters}>
                 Limpiar filtros

@@ -149,4 +149,65 @@ describe('CategoryPage', () => {
     expect(titleImg).not.toBeNull();
     expect(titleImg?.getAttribute('src')).toContain('christmas_gifts');
   });
+
+  it('oculta productos agotados de la grilla y el conteo, y no renderiza botones de filtro de stock', async () => {
+    const labialAgotado: Product = {
+      product_id: 103,
+      product_name: 'Labial Agotado',
+      product_price: '4.50',
+      product_description: 'Sin unidades.',
+      qty_available: 0,
+      in_stock: false,
+      category: 'Maquillaje',
+    };
+    const rimelCero: Product = {
+      product_id: 104,
+      product_name: 'Rimel Sin Stock',
+      product_price: '8.00',
+      product_description: 'Cantidad cero.',
+      qty_available: 0,
+      in_stock: true,
+      category: 'Maquillaje',
+    };
+
+    mockFetchAllProducts.mockResolvedValue([
+      glossMariposa,
+      sombrasRosadas,
+      labialAgotado,
+      rimelCero,
+    ]);
+    renderCategory('/categorias/maquillaje');
+
+    expect(await screen.findByText('Gloss Mariposa')).toBeInTheDocument();
+    expect(screen.getByText('Sombras Rosadas')).toBeInTheDocument();
+    expect(screen.queryByText('Labial Agotado')).not.toBeInTheDocument();
+    expect(screen.queryByText('Rimel Sin Stock')).not.toBeInTheDocument();
+    expect(screen.getByText('2 productos')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'En stock ✓' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Todos' })).not.toBeInTheDocument();
+  });
+
+  it('muestra estado vacío y meta noindex cuando todos los productos de la categoría están agotados', async () => {
+    const soloAgotado: Product = {
+      product_id: 105,
+      product_name: 'Rubor Agotado',
+      product_price: '6.00',
+      product_description: 'Agotado.',
+      qty_available: 0,
+      in_stock: false,
+      category: 'Maquillaje',
+    };
+
+    mockFetchAllProducts.mockResolvedValue([soloAgotado]);
+    renderCategory('/categorias/maquillaje');
+
+    expect(await screen.findByText('No encontramos productos')).toBeInTheDocument();
+    expect(screen.getByText('Por ahora no hay productos disponibles')).toBeInTheDocument();
+    expect(screen.queryByText('Rubor Agotado')).not.toBeInTheDocument();
+    expect(screen.getByText('0 productos')).toBeInTheDocument();
+    expect(document.querySelector('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex, nofollow',
+    );
+  });
 });

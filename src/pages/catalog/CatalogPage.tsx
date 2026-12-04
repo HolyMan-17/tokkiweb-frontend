@@ -30,6 +30,7 @@ import NoticeCarousel, { type NoticeSlide } from './NoticeCarousel';
 import SmoothHeroImage from './SmoothHeroImage';
 import { CATEGORIES, slugify } from '../../constants';
 import { ROUTES } from '../../lib/routes';
+import { filterAvailableProducts } from '../../utils/stock';
 import { TOKKI_WHATSAPP_PHONE } from '../../utils/whatsapp';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -726,7 +727,7 @@ export default function CatalogPage() {
   const initialCarouselImages = isMobile
     ? MOBILE_INITIAL_CAROUSEL_IMAGES
     : DESKTOP_INITIAL_CAROUSEL_IMAGES;
-  const products = useMemo(() => data ?? [], [data]);
+  const products = useMemo(() => filterAvailableProducts(data ?? []), [data]);
   const sortedProducts = useMemo(
     () => products.toSorted((a, b) => b.product_id - a.product_id),
     [products],

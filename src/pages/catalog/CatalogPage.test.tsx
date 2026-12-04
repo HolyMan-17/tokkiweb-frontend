@@ -1028,3 +1028,71 @@ describe('CatalogPage — banner de bienvenida navideño', () => {
     }
   });
 });
+
+describe('CatalogPage — oculta productos agotados en tienda', () => {
+  it('excluye productos agotados de Todos, carruseles de categoría y CategoryJumpBar', async () => {
+    const { fetchAllProducts } = await import('../../api/products');
+    vi.mocked(fetchAllProducts).mockResolvedValueOnce([
+      {
+        product_id: 1,
+        product_name: 'Gloss Disponible',
+        category: 'Maquillaje',
+        product_price: '5.00',
+        product_description: 'Disponible.',
+        qty_available: 6,
+        in_stock: true,
+      },
+      {
+        product_id: 2,
+        product_name: 'Cuaderno Disponible',
+        category: 'Papeleria',
+        product_price: '4.00',
+        product_description: 'Disponible.',
+        qty_available: 3,
+        in_stock: true,
+      },
+      {
+        product_id: 3,
+        product_name: 'Labial Agotado',
+        category: 'Maquillaje',
+        product_price: '6.00',
+        product_description: 'Sin stock.',
+        qty_available: 0,
+        in_stock: false,
+      },
+      {
+        product_id: 4,
+        product_name: 'Peluche Desfasado Agotado',
+        category: 'Peluches',
+        product_price: '12.00',
+        product_description: 'Cantidad cero.',
+        qty_available: 0,
+        in_stock: true,
+      },
+    ]);
+
+    render(
+      <MemoryRouter>
+        <CatalogPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findAllByText('Gloss Disponible')).not.toHaveLength(0);
+    expect(screen.queryByText('Labial Agotado')).toBeNull();
+    expect(screen.queryByText('Peluche Desfasado Agotado')).toBeNull();
+    expect(document.querySelector('.sold-out-ribbon')).toBeNull();
+
+    const sectionHeadings = Array.from(
+      document.querySelectorAll('.category-section .category-title'),
+    ).map((el) => el.textContent?.trim());
+    expect(sectionHeadings).toEqual(['Todos', 'Maquillaje', 'Papeleria']);
+    expect(sectionHeadings).not.toContain('Peluches');
+
+    const jumpNav = screen.getByRole('navigation', { name: 'Ir a una categoría' });
+    const pillLabels = Array.from(jumpNav.querySelectorAll('button.category-jump-pill')).map(
+      (btn) => btn.textContent?.trim(),
+    );
+    expect(pillLabels).toEqual(['Maquillaje', 'Papeleria']);
+    expect(within(jumpNav).queryByRole('button', { name: 'Peluches' })).toBeNull();
+  });
+});

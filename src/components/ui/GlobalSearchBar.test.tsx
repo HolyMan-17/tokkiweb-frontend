@@ -288,4 +288,66 @@ describe('GlobalSearchBar', () => {
     expect(document.querySelector('del.tokki-price__original')).toHaveTextContent('$10.00');
     expect(screen.getByText('-30%')).toBeInTheDocument();
   });
+
+  it('11. excludes out-of-stock products from latest items, search suggestions, result counts, and active categories (via prop and fetch fallback)', async () => {
+    const catalogWithOutOfStock: Product[] = [
+      ...MOCK_PRODUCTS,
+      {
+        product_id: 6,
+        product_name: 'Peluche Agotado Tokki',
+        category: 'Peluches',
+        product_price: '12.00',
+        product_description: 'Peluche sin unidades disponibles.',
+        qty_available: 0,
+        in_stock: false,
+      },
+    ];
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <GlobalSearchBar products={catalogWithOutOfStock} />
+      </MemoryRouter>,
+    );
+
+    const input = screen.getByRole('combobox', { name: /buscar producto/i });
+    fireEvent.focus(input);
+
+    // Out-of-stock item with highest product_id is excluded from Últimas Novedades
+    expect(screen.queryByText('Peluche Agotado Tokki')).not.toBeInTheDocument();
+    expect(screen.getByText('Photocard Holder Tokki')).toBeInTheDocument();
+
+    // Searching "tokki" matches only the in-stock item (count = 1, not 2)
+    fireEvent.change(input, { target: { value: 'tokki' } });
+    expect(screen.getByText('Photocard Holder Tokki')).toBeInTheDocument();
+    expect(screen.queryByText('Peluche Agotado Tokki')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /ver todos los 1 productos para "tokki"/i }),
+    ).toBeInTheDocument();
+
+    // Empty state omits categories that only had out-of-stock items
+    fireEvent.change(input, { target: { value: 'peluche' } });
+    expect(
+      screen.getByText(/no encontramos "peluche"\. intente buscando en nuestras categorías/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /peluches/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /maquillaje/i })).toBeInTheDocument();
+
+    unmount();
+
+    // Also verify fetchAllProducts fallback excludes out-of-stock products
+    vi.spyOn(productsApi, 'fetchAllProducts').mockResolvedValueOnce(catalogWithOutOfStock);
+    render(
+      <MemoryRouter>
+        <GlobalSearchBar />
+      </MemoryRouter>,
+    );
+
+    const fallbackInput = screen.getByRole('combobox', { name: /buscar producto/i });
+    fireEvent.focus(fallbackInput);
+
+    await waitFor(() => {
+      expect(screen.getByText('Photocard Holder Tokki')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Peluche Agotado Tokki')).not.toBeInTheDocument();
+  });
 });

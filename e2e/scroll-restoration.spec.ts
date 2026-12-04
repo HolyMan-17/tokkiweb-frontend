@@ -102,16 +102,13 @@ async function maxScrollOf(page: Page): Promise<number> {
 async function expectScrollNear(page: Page, target: number, tolerance = 20) {
   await expect
     .poll(
-      () => scrollY(page),
+      async () => Math.abs((await scrollY(page)) - target),
       {
         timeout: 5000,
         message: `window.scrollY should land near ${target} (±${tolerance})`,
       },
     )
-    .toBeGreaterThanOrEqual(target - tolerance);
-
-  const y = await scrollY(page);
-  expect(y).toBeLessThanOrEqual(target + tolerance);
+    .toBeLessThanOrEqual(tolerance);
 }
 
 /**
@@ -204,7 +201,7 @@ test.describe('Scroll restoration', () => {
     await expect(page.locator('.product-card').first()).toBeVisible();
 
     // … and shrink the catalog behind it.
-    products.count = 3;
+    products.count = 15;
 
     // Come back: the category screen is now much shorter, so 1200 no longer
     // fits and the remembered offset has to be clamped to the new maximum.
@@ -214,13 +211,14 @@ test.describe('Scroll restoration', () => {
     await clickWithoutScrolling(page.locator('.see-more-btn').nth(1));
     await expect(page).toHaveURL(/\/categorias\/maquillaje$/);
     await expect(page.locator('.category-page-title')).toBeVisible();
-    await expect(page.locator('.product-card')).toHaveCount(1);
+    await expect(page.locator('.product-card')).toHaveCount(5);
 
     // Precondition: the shortened screen is still scrollable, otherwise
     // "clamped to the maximum" and "not restored at all" would be
     // indistinguishable.
     const maxScroll = await maxScrollOf(page);
     expect(maxScroll).toBeGreaterThan(20);
+    expect(maxScroll).toBeLessThan(1200);
 
     await expect
       .poll(

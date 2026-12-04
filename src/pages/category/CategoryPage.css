@@ -294,39 +294,9 @@
   display: flex;
   flex-wrap: wrap;               /* wraps on very narrow screens */
   align-items: center;
-  gap: var(--space-md);
-  margin-bottom: var(--space-md);
-}
-
-.filters-left {
-  display: flex;
-  gap: var(--space-sm);
-}
-
-.category-stock-pill {
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  padding: 8px 16px;             /* comfy thumb tap */
-  min-height: 40px;              /* touch target */
-  border-radius: var(--radius-full);
-  border: 2px solid var(--color-border);
-  background: transparent;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: all var(--duration-fast) var(--ease-out);
-  white-space: nowrap;
-}
-
-.category-stock-pill:active {
-  transform: scale(0.96);
-}
-
-.category-stock-pill.active {
-  background: var(--color-primary);
-  color: white;
-  border-color: var(--color-primary);
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-md);
+  margin-bottom: var(--space-lg);
 }
 
 /* .sort-select lives in src/index.css so lazy-loaded routes (like admin products) always load its styles. */
@@ -338,7 +308,7 @@
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--color-text-muted);
-  margin-bottom: var(--space-lg);
+  margin: 0;
 }
 
 /* ── Product grid ────────────────────────────────────────────────────────── */
@@ -413,12 +383,6 @@
   .category-search-clear:hover {
     background: var(--p3);
     color: var(--color-text);
-  }
-
-  .category-stock-pill:hover:not(.active) {
-    border-color: var(--p3);
-    color: var(--color-text);
-    background: var(--p1);
   }
 }
 

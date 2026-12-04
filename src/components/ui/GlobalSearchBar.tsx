@@ -5,6 +5,7 @@ import { fetchAllProducts } from '../../api/products';
 import { matchesSearch } from '../../utils/productSearch';
 import { CATEGORIES, slugify } from '../../constants';
 import { getProductThumbUrl } from '../../utils/productImage';
+import { filterAvailableProducts } from '../../utils/stock';
 import { getCategoryIcon } from './CategoryIcons';
 import PriceDisplay from './PriceDisplay';
 import { ROUTES } from '../../lib/routes';
@@ -118,7 +119,10 @@ export function GlobalSearchBar({ products: initialProducts }: GlobalSearchBarPr
   const [fetchedProducts, setFetchedProducts] = useState<Product[]>([]);
 
   const hasFetchedFallbackRef = useRef(false);
-  const allProducts = initialProducts ?? fetchedProducts;
+  const allProducts = useMemo(
+    () => filterAvailableProducts(initialProducts ?? fetchedProducts),
+    [initialProducts, fetchedProducts],
+  );
 
   useEffect(() => {
     if (initialProducts || hasFetchedFallbackRef.current || (!isOpen && !isMobileOpen)) {

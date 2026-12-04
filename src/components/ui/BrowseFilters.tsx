@@ -1,39 +1,24 @@
-// Shared browse filters row (stock pills + sort select) used by the category
-// pages and the whole-inventory browser. `.sort-select` comes from
-// src/index.css; the remaining filter styles come from
+// Shared browse toolbar (optional result count + sort select) used by the
+// category pages and the whole-inventory browser. `.sort-select` comes from
+// src/index.css; the remaining toolbar styles come from
 // src/pages/category/CategoryPage.css, imported by both consuming pages.
 // Sort options live in src/utils/productSort.ts (shared with the pages).
 import { SORT_OPTIONS, type SortOption } from '../../utils/productSort';
 
 interface BrowseFiltersProps {
-  stockOnly: boolean;
-  onStockOnlyChange: (stockOnly: boolean) => void;
   sort: SortOption;
   onSortChange: (sort: SortOption) => void;
+  resultCount?: string;
 }
 
 export function BrowseFilters({
-  stockOnly,
-  onStockOnlyChange,
   sort,
   onSortChange,
+  resultCount,
 }: BrowseFiltersProps) {
   return (
     <div className="category-filters">
-      <div className="filters-left">
-        <button
-          className={`category-stock-pill${!stockOnly ? ' active' : ''}`}
-          onClick={() => onStockOnlyChange(false)}
-        >
-          Todos
-        </button>
-        <button
-          className={`category-stock-pill${stockOnly ? ' active' : ''}`}
-          onClick={() => onStockOnlyChange(true)}
-        >
-          En stock ✓
-        </button>
-      </div>
+      {resultCount ? <p className="category-result-count">{resultCount}</p> : null}
 
       <select
         className="sort-select"

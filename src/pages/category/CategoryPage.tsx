@@ -14,6 +14,7 @@ import { getCategoryIcon } from '../../components/ui/CategoryIcons';
 import { CATEGORIES, slugify } from '../../constants';
 import { matchesSearch } from '../../utils/productSearch';
 import { sortProducts, type SortOption } from '../../utils/productSort';
+import { filterAvailableProducts } from '../../utils/stock';
 import { ROUTES } from '../../lib/routes';
 
 const SEARCH_SVG = (
@@ -35,7 +36,7 @@ const CLEAR_SVG = (
 export default function CategoryPage() {
   const { slug } = useParams();
   const { data, isLoading, isError, retry } = useAsync(fetchAllProducts, []);
-  const allStoreProducts = useMemo(() => data ?? [], [data]);
+  const allStoreProducts = useMemo(() => filterAvailableProducts(data ?? []), [data]);
 
   const category = CATEGORIES.find(c => slugify(c.name) === slug);
   const allProducts = useMemo(
@@ -72,7 +73,6 @@ export default function CategoryPage() {
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
   const [sort, setSort] = useState<SortOption>('recent');
-  const [stockOnly, setStockOnly] = useState(false);
 
   const filtered = useMemo(() => {
     let result = [...allProducts];
@@ -82,24 +82,21 @@ export default function CategoryPage() {
       result = result.filter(p => matchesSearch(p, deferredQuery));
     }
 
-    // Stock filter
-    if (stockOnly) {
-      result = result.filter(p => p.in_stock && p.qty_available > 0);
-    }
-
     // Sort
     result = sortProducts(result, sort);
 
     return result;
-  }, [allProducts, deferredQuery, sort, stockOnly]);
+  }, [allProducts, deferredQuery, sort]);
 
-  const hasActiveFilters = query.trim() !== '' || stockOnly || sort !== 'recent';
+  const hasActiveFilters = query.trim() !== '' || sort !== 'recent';
   const isFiltered = filtered.length !== allProducts.length;
+  const resultCountLabel = isFiltered
+    ? `Mostrando ${filtered.length} de ${allProducts.length} productos`
+    : `${allProducts.length} productos`;
 
   const clearFilters = () => {
     setQuery('');
     setSort('recent');
-    setStockOnly(false);
   };
 
   if (!category) {
@@ -172,19 +169,10 @@ export default function CategoryPage() {
 
         {/* Filters row */}
         <BrowseFilters
-          stockOnly={stockOnly}
-          onStockOnlyChange={setStockOnly}
           sort={sort}
           onSortChange={setSort}
+          resultCount={resultCountLabel}
         />
-
-        {/* Result count */}
-        <p className="category-result-count">
-          {isFiltered
-            ? `Mostrando ${filtered.length} de ${allProducts.length} productos`
-            : `${allProducts.length} productos`
-          }
-        </p>
 
         {/* Grid or empty state */}
         {filtered.length > 0 ? (
@@ -199,7 +187,11 @@ export default function CategoryPage() {
           <div className="category-no-results">
             <span className="no-results-icon">🔍</span>
             <h2 className="no-results-title">No encontramos productos</h2>
-            <p className="no-results-sub">Intenta con otra búsqueda o cambia los filtros</p>
+            <p className="no-results-sub">
+              {allProducts.length === 0
+                ? 'Por ahora no hay productos disponibles'
+                : 'Intenta con otra búsqueda'}
+            </p>
             {hasActiveFilters && (
               <button className="btn btn-outline no-results-clear" onClick={clearFilters}>
                 Limpiar filtros

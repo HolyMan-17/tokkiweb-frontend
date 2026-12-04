@@ -9,7 +9,7 @@ const SCREENSHOT_VIEWPORTS = new Set(['mobile-360', 'tablet-768', 'desktop-1680'
 
 const MOCK_PRODUCTS = CATEGORIES.map((cat, idx) => {
   const id = idx + 1;
-  const isOut = idx % 7 === 0;
+  const isOut = idx > 0 && idx % 7 === 0;
   const isLow = idx % 5 === 1;
   const qty = isOut ? 0 : isLow ? 2 : 12 + idx;
   const hasImage = idx % 4 !== 3;
@@ -717,12 +717,26 @@ test.describe('Full Storefront & Admin Responsive Visual & Asset Audit', () => {
         expect(discountAudit.discountedPriceCount).toBeGreaterThan(0);
         expect(discountAudit.originalPriceCount).toBeGreaterThan(0);
         expect(discountAudit.badPositions).toEqual([]);
+
+        await expect(page.locator('.sold-out-ribbon')).toHaveCount(0);
+        await expect(page.getByText(MOCK_PRODUCTS[7].product_name)).toHaveCount(0);
+      }
+
+      if (route.label === 'user-all-products' || route.label === 'user-category-regalos-listo') {
+        await expect(page.locator('.sold-out-ribbon')).toHaveCount(0);
+        await expect(page.locator('.category-stock-pill')).toHaveCount(0);
+        await expect(page.locator('.category-filters .sort-select')).toBeVisible();
+        await expect(page.getByText(MOCK_PRODUCTS[7].product_name)).toHaveCount(0);
       }
 
       if (route.label === 'user-product-detail') {
         await expect(page.locator('.product-price .tokki-price__current--discounted')).toBeVisible();
         await expect(page.locator('.product-price del.tokki-price__original')).toBeVisible();
         await expect(page.locator('.product-price .tokki-price__badge')).toHaveText('-20%');
+      }
+
+      if (route.label === 'admin-products') {
+        await expect(page.locator('.product-thumb-ribbon', { hasText: 'Agotado' }).first()).toBeVisible();
       }
     }
   });
