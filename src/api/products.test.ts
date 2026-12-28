@@ -6,6 +6,7 @@ import {
   createProduct,
   updateProduct,
   archiveProduct,
+  depleteAllStock,
   uploadProductImage,
   addProductImage,
   removeProductImage,
@@ -457,5 +458,88 @@ describe('early /api/products HTML bootstrap consumption', () => {
     const result = await listProducts();
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(result.ok).toBe(true);
+  });
+});
+
+describe('depleteAllStock', () => {
+  test('sends POST /products/deplete-stock with Bearer token and invalidates cache on success', async () => {
+    const initialRow = {
+      product_id: 2,
+      product_name: 'Gloss',
+      product_price: '4.50',
+      product_description: 'Brillo',
+      category: 'Maquillaje',
+      qty_available: 5,
+      in_stock: true,
+    };
+
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ success: true, data: [initialRow] }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: { updated_count: 1 },
+          message: 'Stock depleted for all products.',
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: [{ ...initialRow, qty_available: 0, in_stock: false }],
+        }),
+      );
+
+    await fetchAllProducts();
+    const result = await depleteAllStock({ getToken: async () => 'tokki-token' });
+
+    expect(result).toEqual({
+      ok: true,
+      data: { updated_count: 1 },
+      message: 'Stock depleted for all products.',
+      status: 200,
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/products/deplete-stock',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          Authorization: 'Bearer tokki-token',
+        }),
+      }),
+    );
+
+    const refetched = await fetchAllProducts({ useCache: true });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(refetched[0].qty_available).toBe(0);
+  });
+
+  test('returns error and preserves catalog cache when request fails', async () => {
+    const initialRow = {
+      product_id: 2,
+      product_name: 'Gloss',
+      product_price: '4.50',
+      product_description: 'Brillo',
+      category: 'Maquillaje',
+      qty_available: 5,
+      in_stock: true,
+    };
+
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ success: true, data: [initialRow] }))
+      .mockResolvedValueOnce(jsonResponse({ success: false, message: 'Forbidden' }, 403));
+
+    await fetchAllProducts();
+    const result = await depleteAllStock({ getToken: async () => 'bad-token' });
+
+    expect(result).toEqual({
+      ok: false,
+      message: 'Forbidden',
+      status: 403,
+    });
+
+    const cached = await fetchAllProducts({ useCache: true });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(cached[0].qty_available).toBe(5);
   });
 });

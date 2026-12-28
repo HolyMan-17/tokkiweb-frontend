@@ -10,6 +10,7 @@ import ErrorState from '../../../components/ui/ErrorState';
 import ProductFormModal from './ProductFormModal';
 import { ProductFilterToolbar, type StockFilter } from './ProductFilterToolbar';
 import { ProductAdminGrid } from './ProductAdminGrid';
+import { DepleteStockButton } from './DepleteStockButton';
 import { useQuickStockUpdate } from './useQuickStockUpdate';
 import { exportProductsToCsv } from '../../../utils/exportProducts';
 import { sortProducts, type SortOption } from '../../../utils/productSort';
@@ -158,6 +159,11 @@ export default function ProductManagementPage() {
     setArchiveTarget(products.find(p => p.product_id === productId) ?? null);
   };
 
+  const inStockCount = useMemo(
+    () => displayProducts.filter(p => p.qty_available > 0 || p.in_stock).length,
+    [displayProducts],
+  );
+
   const confirmArchive = async () => {
     if (!archiveTarget || !auth) return;
     const result = await archiveProduct(archiveTarget.product_id, auth);
@@ -222,6 +228,15 @@ export default function ProductManagementPage() {
             <span className="export-icon" aria-hidden="true">📥</span>
             Exportar CSV
           </button>
+          <DepleteStockButton
+            inStockCount={inStockCount}
+            auth={auth}
+            onDepleted={() => {
+              resetOverrides();
+              retry();
+            }}
+            onToast={showToast}
+          />
         </div>
       </header>
 

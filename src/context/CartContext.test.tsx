@@ -3,8 +3,16 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { CartProvider, useCart, useCartActions } from './CartContext';
+import { fetchAllProducts } from '../api/products';
+import { loadCart } from '../store/localStore';
 import { describeStockAdjustment, type StockAdjustment } from '../utils/stock';
 import type { Product } from '../types';
+
+vi.mock('../api/products', () => ({
+  fetchAllProducts: vi.fn(),
+}));
+
+const mockFetchAllProducts = vi.mocked(fetchAllProducts);
 
 const p1: Product = {
   product_id: 1,
@@ -65,6 +73,8 @@ async function renderProbe(products: Product[]) {
 describe('CartContext — reconcileStock', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    mockFetchAllProducts.mockReset();
+    mockFetchAllProducts.mockRejectedValue(new Error('offline'));
   });
 
   it('reduce la cantidad al stock disponible cuando el inventario bajó', async () => {
@@ -210,5 +220,91 @@ describe('CartActionsContext — render isolation', () => {
 
     expect(screen.getByTestId('badge-count')).toHaveTextContent('1');
     expect(onActionRender).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Cart hardening — localStorage, addItem & startup sync', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    mockFetchAllProducts.mockReset();
+    mockFetchAllProducts.mockRejectedValue(new Error('offline'));
+  });
+
+  it('loadCart filters out depleted/unavailable snapshots and clamps quantity to stock', () => {
+    window.localStorage.setItem(
+      'tokki_cart_v1',
+      JSON.stringify([
+        { product: { ...p1, qty_available: 0, in_stock: false }, quantity: 2 },
+        { product: { ...p2, qty_available: 5, in_stock: false }, quantity: 1 },
+        { product: { ...p1, product_id: 3, qty_available: 2, in_stock: true }, quantity: 10 },
+      ]),
+    );
+
+    const loaded = loadCart();
+    expect(loaded).toHaveLength(1);
+    expect(loaded[0].product.product_id).toBe(3);
+    expect(loaded[0].quantity).toBe(2);
+  });
+
+  it('addItem ignores products that are out of stock or have zero qty_available', async () => {
+    const user = userEvent.setup();
+
+    function AddProbe() {
+      const { items, addItem } = useCart();
+      return (
+        <div>
+          <span data-testid="count">{items.length}</span>
+          <button type="button" onClick={() => addItem({ ...p1, qty_available: 0, in_stock: false }, 1)}>
+            add-zero
+          </button>
+          <button type="button" onClick={() => addItem({ ...p2, qty_available: 5, in_stock: false }, 1)}>
+            add-out
+          </button>
+          <button type="button" onClick={() => addItem(p1, 0)}>
+            add-invalid-qty
+          </button>
+        </div>
+      );
+    }
+
+    render(
+      <CartProvider>
+        <AddProbe />
+      </CartProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'add-zero' }));
+    await user.click(screen.getByRole('button', { name: 'add-out' }));
+    await user.click(screen.getByRole('button', { name: 'add-invalid-qty' }));
+
+    expect(screen.getByTestId('count')).toHaveTextContent('0');
+  });
+
+  it('automatically reconciles persisted items on mount and purges depleted stock from localStorage', async () => {
+    seedCart([{ product: p1, quantity: 3 }]);
+    mockFetchAllProducts.mockResolvedValueOnce([
+      freshProduct(p1, { qty_available: 0, in_stock: false }),
+    ]);
+
+    function SyncProbe() {
+      const { itemCount, stockChanges } = useCart();
+      return (
+        <div>
+          <span data-testid="badge">{itemCount}</span>
+          <span data-testid="changes">{stockChanges.map(c => c.type).join(',')}</span>
+        </div>
+      );
+    }
+
+    render(
+      <CartProvider>
+        <SyncProbe />
+      </CartProvider>,
+    );
+
+    expect(await screen.findByText('removed')).toBeInTheDocument();
+    expect(screen.getByTestId('badge')).toHaveTextContent('0');
+    expect(mockFetchAllProducts).toHaveBeenCalledWith();
+    expect(JSON.parse(window.localStorage.getItem('tokki_cart_v1') ?? '[]')).toEqual([]);
   });
 });

@@ -4,6 +4,7 @@
 //   POST   /products                    admin (Bearer)
 //   PATCH  /products/:id                admin — partial update, `updated_row` quirk
 //   DELETE /products/:id                admin — soft-archive, frees stock + image files
+//   POST   /products/deplete-stock      admin — sets stock to 0 for all active products
 //   POST   /products/:id/images         admin — append gallery image (max 5),
 //                                              multipart field "image", max 5 MB,
 //                                              jpeg/png/webp; backend re-encodes to WebP
@@ -184,6 +185,21 @@ export async function updateProduct(
       body: JSON.stringify(patch),
       getToken: auth?.getToken,
     }) as Promise<ApiResult<Product>>,
+  );
+}
+
+export interface DepleteStockResult {
+  updated_count: number;
+}
+
+export async function depleteAllStock(
+  auth?: AdminAuth,
+): Promise<ApiResult<DepleteStockResult>> {
+  return withCacheInvalidation(
+    api<DepleteStockResult>('/products/deplete-stock', {
+      method: 'POST',
+      getToken: auth?.getToken,
+    }),
   );
 }
 

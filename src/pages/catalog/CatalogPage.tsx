@@ -28,6 +28,7 @@ import CategoryJumpBar from './CategoryJumpBar';
 import { getCategorySectionId } from './categoryJumpUtils';
 import NoticeCarousel, { type NoticeSlide } from './NoticeCarousel';
 import SmoothHeroImage from './SmoothHeroImage';
+import EmptyCatalogSign from './EmptyCatalogSign';
 import { CATEGORIES, slugify } from '../../constants';
 import { ROUTES } from '../../lib/routes';
 import { filterAvailableProducts } from '../../utils/stock';
@@ -805,48 +806,54 @@ export default function CatalogPage() {
           <ErrorState onRetry={retry} />
         ) : (
           <>
-            {/* ── Quick-jump pills for populated categories ── */}
-            <CategoryJumpBar categories={populatedCategories} />
+            {sortedProducts.length === 0 ? (
+              <EmptyCatalogSign />
+            ) : (
+              <>
+                {/* ── Quick-jump pills for populated categories ── */}
+                <CategoryJumpBar categories={populatedCategories} />
 
-            {/* ── Carousels: pinned categories + Todos (all products) + one per category ── */}
-            <div className="carousels-wrapper" ref={carouselsWrapperRef}>
-              {pinnedCategories.map((cat, index) => (
-                <CategoryCarousel
-                  key={cat.name}
-                  title={cat.name}
-                  emoji={CATEGORY_ICONS[cat.name] ?? cat.emoji}
-                  products={grouped[cat.name]}
-                  seeMoreTo={ROUTES.category(slugify(cat.name))}
-                  eagerSection={index === 0 || (!isMobile && index === 1)}
-                  priorityCards={index === 0}
-                  initialImages={initialCarouselImages}
-                  sectionId={getCategorySectionId(cat.name)}
-                />
-              ))}
+                {/* ── Carousels: pinned categories + Todos (all products) + one per category ── */}
+                <div className="carousels-wrapper" ref={carouselsWrapperRef}>
+                  {pinnedCategories.map((cat, index) => (
+                    <CategoryCarousel
+                      key={cat.name}
+                      title={cat.name}
+                      emoji={CATEGORY_ICONS[cat.name] ?? cat.emoji}
+                      products={grouped[cat.name]}
+                      seeMoreTo={ROUTES.category(slugify(cat.name))}
+                      eagerSection={index === 0 || (!isMobile && index === 1)}
+                      priorityCards={index === 0}
+                      initialImages={initialCarouselImages}
+                      sectionId={getCategorySectionId(cat.name)}
+                    />
+                  ))}
 
-              <CategoryCarousel
-                title="Todos"
-                emoji={<img src={sparklesImg} alt="" className="category-sparkle" width={188} height={200} loading="lazy" />}
-                products={sortedProducts}
-                seeMoreTo={ROUTES.allProducts}
-                eagerSection={!hasPinnedCategories || !isMobile}
-                priorityCards={!hasPinnedCategories}
-                initialImages={initialCarouselImages}
-              />
+                  <CategoryCarousel
+                    title="Todos"
+                    emoji={<img src={sparklesImg} alt="" className="category-sparkle" width={188} height={200} loading="lazy" />}
+                    products={sortedProducts}
+                    seeMoreTo={ROUTES.allProducts}
+                    eagerSection={!hasPinnedCategories || !isMobile}
+                    priorityCards={!hasPinnedCategories}
+                    initialImages={initialCarouselImages}
+                  />
 
-              {regularCategories.map((cat, index) => (
-                <CategoryCarousel
-                  key={cat.name}
-                  title={cat.name}
-                  emoji={CATEGORY_ICONS[cat.name] ?? cat.emoji}
-                  products={grouped[cat.name]}
-                  seeMoreTo={ROUTES.category(slugify(cat.name))}
-                  eagerSection={!isMobile && !hasPinnedCategories && index === 0}
-                  initialImages={initialCarouselImages}
-                  sectionId={getCategorySectionId(cat.name)}
-                />
-              ))}
-            </div>
+                  {regularCategories.map((cat, index) => (
+                    <CategoryCarousel
+                      key={cat.name}
+                      title={cat.name}
+                      emoji={CATEGORY_ICONS[cat.name] ?? cat.emoji}
+                      products={grouped[cat.name]}
+                      seeMoreTo={ROUTES.category(slugify(cat.name))}
+                      eagerSection={!isMobile && !hasPinnedCategories && index === 0}
+                      initialImages={initialCarouselImages}
+                      sectionId={getCategorySectionId(cat.name)}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
 
             {/* ── WhatsApp contact + social ── */}
             <WhatsAppNotice />

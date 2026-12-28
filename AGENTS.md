@@ -1,5 +1,7 @@
 # Tokki Shop Frontend — Agent Guidelines
 
+> **Workflow Rule:** **Never make code changes on your own unless the user has explicitly approved your plan first.** Always present the proposed plan and wait for the user's approval before editing files or running mutating commands.
+
 ## Identity & Brand
 
 **Tokki Shop** is a kawaii-themed online store selling Asian-inspired products (makeup, skincare, accessories, bracelets, contact lenses, pins, clothing, Asian sweets) to a young Venezuelan / LatAm audience. The brand mascot is a bunny (토끼 = "tokki" in Korean). All user-facing copy is in **Spanish**.
@@ -388,6 +390,7 @@ To add a new category: add it to `CATEGORIES` in constants, add an entry + asset
 - Don't use `overflow-x: clip` on containers that hold scrollable carousels
 - Don't bypass the `api()` wrapper for backend calls
 - Don't use English for UI copy (buttons, labels, empty states, etc.)
+- Don't make code changes on your own unless the user has explicitly approved your plan first — always present the proposed plan and wait for approval before editing files or running mutating commands
 
 ---
 

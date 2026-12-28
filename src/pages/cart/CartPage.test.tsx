@@ -106,9 +106,31 @@ describe('CartPage — reconciliación de stock al montar', () => {
 
     // Espera a que la reconciliación (best-effort) termine.
     await screen.findByText('Mi Carrito');
-    expect(mockFetchAllProducts).toHaveBeenCalled();
+    expect(mockFetchAllProducts).toHaveBeenCalledWith();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.getByText(p1.product_name)).toBeInTheDocument();
+  });
+
+  it('vacía el carrito, limpia localStorage y muestra StockNotice cuando todos los artículos se agotaron', async () => {
+    window.localStorage.setItem(
+      'tokki_cart_v1',
+      JSON.stringify([
+        { product: p1, quantity: 2 },
+        { product: p2, quantity: 1 },
+      ]),
+    );
+    mockFetchAllProducts.mockResolvedValue([
+      { ...p1, qty_available: 0, in_stock: false },
+      { ...p2, qty_available: 0, in_stock: false },
+    ]);
+
+    renderPage();
+
+    expect(await screen.findByText('Tu carrito está vacío')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/Ajustamos tu carrito/i);
+    expect(screen.getByText(new RegExp(`${p1.product_name}.*ya no está disponible`, 'i'))).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`${p2.product_name}.*ya no está disponible`, 'i'))).toBeInTheDocument();
+    expect(JSON.parse(window.localStorage.getItem('tokki_cart_v1') ?? '[]')).toEqual([]);
   });
 });
 

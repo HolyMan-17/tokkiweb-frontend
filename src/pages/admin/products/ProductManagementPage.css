@@ -69,6 +69,46 @@
   border-color: var(--color-border);
 }
 
+.btn-deplete-stock {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs, 6px);
+  padding: 8px 18px;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--color-danger-bg);
+  background-color: var(--color-surface);
+  color: var(--color-danger);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(224, 107, 107, 0.16);
+  transition: transform var(--duration-fast) var(--ease-spring),
+              background-color var(--duration-fast) var(--ease-out),
+              border-color var(--duration-fast) var(--ease-out),
+              box-shadow var(--duration-fast) var(--ease-out),
+              color var(--duration-fast) var(--ease-out);
+}
+
+.btn-deplete-stock:hover:not(:disabled) {
+  background-color: var(--color-danger-bg);
+  border-color: var(--color-danger);
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 4px 12px rgba(224, 107, 107, 0.28);
+}
+
+.btn-deplete-stock:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.btn-deplete-stock:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+  border-color: var(--color-border);
+}
+
 .export-icon {
   font-size: 1rem;
   line-height: 1;

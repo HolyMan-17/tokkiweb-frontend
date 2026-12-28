@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import './CartPage.css';
-import { useCart, type StockAdjustment } from '../../context/CartContext';
+import { useCart } from '../../context/CartContext';
 import { formatPrice } from '../../constants';
 import { getEffectivePriceCents } from '../../utils/pricing';
 import { ROUTES } from '../../lib/routes';
@@ -9,7 +9,6 @@ import PriceDisplay from '../../components/ui/PriceDisplay';
 import QuantitySelector from '../../components/ui/QuantitySelector';
 import StockNotice from '../../components/ui/StockNotice';
 import ShippingCostNote from '../../components/ui/ShippingCostNote';
-import { fetchAllProducts } from '../../api/products';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import cartImg from '../../assets/cart.avif';
 
@@ -18,34 +17,36 @@ export default function CartPage() {
     title: 'Mi Carrito | Tokki Shop',
     noindex: true,
   });
-  const { items, total, removeItem, updateQuantity, reconcileStock } = useCart();
+  const {
+    items,
+    total,
+    removeItem,
+    updateQuantity,
+    stockChanges,
+    dismissStockChanges,
+    syncStock,
+  } = useCart();
   const navigate = useNavigate();
-  const [stockChanges, setStockChanges] = useState<StockAdjustment[]>([]);
-  // reconcileStock changes identity whenever items change — keep the effect
-  // one-shot per mount by always calling the latest via a ref.
-  const reconcileRef = useRef(reconcileStock);
-  useEffect(() => {
-    reconcileRef.current = reconcileStock;
-  }, [reconcileStock]);
+  const [isVerifying, setIsVerifying] = useState(() => items.length > 0);
 
-  // Reconcile the persisted snapshots against fresh catalog data on mount.
-  // Best-effort: if the API is unreachable we keep the cart as-is (checkout
-  // re-checks before submitting and blocks there).
+  // Always reconcile persisted snapshots against live uncached stock on mount.
+  // Best-effort here: if the API is unreachable we keep the cart as-is and
+  // checkout blocks submission until stock can be verified.
   useEffect(() => {
     let cancelled = false;
-    fetchAllProducts({ useCache: true })
-      .then(products => {
-        if (!cancelled) setStockChanges(reconcileRef.current(products));
-      })
-      .catch(() => {});
+    syncStock()
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setIsVerifying(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [syncStock]);
 
   const notice =
     stockChanges.length > 0 ? (
-      <StockNotice changes={stockChanges} />
+      <StockNotice changes={stockChanges} onDismiss={dismissStockChanges} />
     ) : null;
 
   if (items.length === 0) {
@@ -133,8 +134,9 @@ export default function CartPage() {
         <button 
           className="btn btn-primary btn-lg btn-block mt-md" 
           onClick={() => navigate(ROUTES.checkout)}
+          disabled={isVerifying}
         >
-          Proceder al pago
+          {isVerifying ? 'Verificando stock…' : 'Proceder al pago'}
         </button>
       </div>
     </div>

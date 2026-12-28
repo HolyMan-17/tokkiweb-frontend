@@ -1095,4 +1095,84 @@ describe('CatalogPage — oculta productos agotados en tienda', () => {
     expect(pillLabels).toEqual(['Maquillaje', 'Papeleria']);
     expect(within(jumpNav).queryByRole('button', { name: 'Peluches' })).toBeNull();
   });
+
+  it('muestra EmptyCatalogSign y oculta Todos cuando todos los productos están agotados', async () => {
+    const { fetchAllProducts } = await import('../../api/products');
+    vi.mocked(fetchAllProducts).mockResolvedValueOnce([
+      {
+        product_id: 1,
+        product_name: 'Labial Agotado',
+        category: 'Maquillaje',
+        product_price: '6.00',
+        product_description: 'Sin stock.',
+        qty_available: 0,
+        in_stock: false,
+      },
+      {
+        product_id: 2,
+        product_name: 'Peluche Desfasado Agotado',
+        category: 'Peluches',
+        product_price: '12.00',
+        product_description: 'Cantidad cero.',
+        qty_available: 0,
+        in_stock: true,
+      },
+    ]);
+
+    render(
+      <MemoryRouter>
+        <CatalogPage />
+      </MemoryRouter>,
+    );
+
+    const status = await screen.findByRole('status', { name: 'Sin productos disponibles' });
+    expect(status).toHaveTextContent('¡Volvemos muy pronto!');
+    expect(status).toHaveTextContent(
+      'No tenemos productos para mostrar ahora mismo, pero estamos trabajando en traerles más sorpresas.',
+    );
+    expect(status).toHaveTextContent(
+      'Por favor, contáctanos por nuestras redes o visita nuestra tienda para realizar tus compras.',
+    );
+    expect(screen.queryByRole('heading', { name: 'Todos' })).toBeNull();
+    expect(document.querySelector('.category-section')).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Ir a una categoría' })).toBeNull();
+
+    const bunnyImg = status.querySelector('img.empty-catalog-bunny');
+    const signEl = status.querySelector('.empty-catalog-sign');
+    const heartImg = status.querySelector('.empty-catalog-message img.empty-catalog-heart');
+
+    expect(bunnyImg).not.toBeNull();
+    expect(signEl).not.toBeNull();
+    expect(heartImg).not.toBeNull();
+    expect(bunnyImg).toHaveAttribute('src', expect.stringMatching(/bunny-laying/));
+    expect(bunnyImg).toHaveAttribute('alt', '');
+    expect(heartImg).toHaveAttribute('src', expect.stringMatching(/beating_heart/));
+    expect(heartImg).toHaveAttribute('alt', '');
+    expect(bunnyImg!.compareDocumentPosition(signEl!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    expect(screen.getByText('¡Escríbenos!')).toBeInTheDocument();
+    expect(document.querySelector('.catalog-footer')).not.toBeNull();
+  });
+
+  it('muestra EmptyCatalogSign y oculta Todos cuando el catálogo está vacío', async () => {
+    const { fetchAllProducts } = await import('../../api/products');
+    vi.mocked(fetchAllProducts).mockResolvedValueOnce([]);
+
+    render(
+      <MemoryRouter>
+        <CatalogPage />
+      </MemoryRouter>,
+    );
+
+    const status = await screen.findByRole('status', { name: 'Sin productos disponibles' });
+    expect(status).toHaveTextContent('¡Volvemos muy pronto!');
+    expect(status).toHaveTextContent(
+      'No tenemos productos para mostrar ahora mismo, pero estamos trabajando en traerles más sorpresas.',
+    );
+    expect(status).toHaveTextContent(
+      'Por favor, contáctanos por nuestras redes o visita nuestra tienda para realizar tus compras.',
+    );
+    expect(screen.queryByRole('heading', { name: 'Todos' })).toBeNull();
+    expect(document.querySelector('.category-section')).toBeNull();
+  });
 });

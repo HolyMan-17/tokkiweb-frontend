@@ -1,8 +1,27 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useState, useCallback, useEffect, useMemo, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from 'react';
 import type { Product, CartItem } from '../types';
+import { fetchAllProducts } from '../api/products';
 import { loadCart, saveCart } from '../store/localStore';
-import { getEffectivePriceCents, normalizeDiscountPercent } from '../utils/pricing';
+import { getEffectivePriceCents } from '../utils/pricing';
+import {
+  computeStockReconciliation,
+  isProductAvailable,
+  mergeStockAdjustments,
+  type StockAdjustment,
+  type StockAdjustmentType,
+} from '../utils/stock';
+
+export type { StockAdjustment, StockAdjustmentType };
 
 interface CartActionsContextType {
   addItem: (product: Product, qty?: number) => void;
@@ -15,24 +34,37 @@ interface CartContextType extends CartActionsContextType {
   items: CartItem[];
   itemCount: number;
   total: number;
+  stockChanges: StockAdjustment[];
+  dismissStockChanges: () => void;
   reconcileStock: (products: Product[]) => StockAdjustment[];
+  syncStock: () => Promise<StockAdjustment[]>;
 }
-
-import type { StockAdjustment, StockAdjustmentType } from '../utils/stock';
-export type { StockAdjustment, StockAdjustmentType };
 
 const CartContext = createContext<CartContextType | null>(null);
 const CartActionsContext = createContext<CartActionsContextType | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>(loadCart);
+  const [stockChanges, setStockChanges] = useState<StockAdjustment[]>([]);
+  const itemsRef = useRef<CartItem[]>(items);
+  const syncPromiseRef = useRef<Promise<StockAdjustment[]> | null>(null);
+  const mountedRef = useRef(true);
 
-  // Persist every cart change to localStorage.
   useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  // Keep ref in sync and persist every cart change to localStorage.
+  useEffect(() => {
+    itemsRef.current = items;
     saveCart(items);
   }, [items]);
 
   const addItem = useCallback((product: Product, qty = 1) => {
+    if (!isProductAvailable(product) || qty <= 0) return;
     setItems(prev => {
       const existing = prev.find(i => i.product.product_id === product.product_id);
       if (existing) {
@@ -65,62 +97,59 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setItems(prev => prev.filter(i => i.product.product_id !== productId));
   }, []);
 
-  const clearCart = useCallback(() => setItems([]), []);
+  const clearCart = useCallback(() => {
+    itemsRef.current = [];
+    setItems([]);
+    setStockChanges([]);
+  }, []);
+
+  const dismissStockChanges = useCallback(() => {
+    setStockChanges([]);
+  }, []);
 
   // Reconciles every cart line against fresh catalog data in ONE state
-  // update: clamps quantities down to the real stock and drops lines whose
-  // product is gone or out of stock. Returns what changed (empty = no-op).
-  const reconcileStock = useCallback(
-    (products: Product[]): StockAdjustment[] => {
-      const byId = new Map(products.map(p => [p.product_id, p]));
-      const adjustments: StockAdjustment[] = [];
-      let changed = false;
-      const next: CartItem[] = [];
-
-      for (const item of items) {
-        const { product, quantity } = item;
-        const { product_id, product_name } = product;
-        const fresh = byId.get(product_id);
-        if (!fresh || !fresh.in_stock || fresh.qty_available <= 0) {
-          adjustments.push({
-            productId: product_id,
-            productName: product_name,
-            type: 'removed',
-          });
-          changed = true;
-          continue;
-        }
-        if (quantity > fresh.qty_available) {
-          adjustments.push({
-            productId: product_id,
-            productName: product_name,
-            type: 'clamped',
-            previousQty: quantity,
-            newQty: fresh.qty_available,
-          });
-          next.push({ ...item, product: fresh, quantity: fresh.qty_available });
-          changed = true;
-          continue;
-        }
-        const priceOrDiscountChanged =
-          fresh.product_price !== product.product_price ||
-          normalizeDiscountPercent(fresh.discount_percent) !==
-            normalizeDiscountPercent(product.discount_percent) ||
-          fresh.qty_available !== product.qty_available ||
-          fresh.product_name !== product.product_name;
-        if (priceOrDiscountChanged) {
-          next.push({ ...item, product: fresh });
-          changed = true;
-          continue;
-        }
-        next.push(item);
+  // update: clamps quantities down to real stock and drops lines whose
+  // product is gone or out of stock. Uses itemsRef for a stable identity.
+  const reconcileStock = useCallback((products: Product[]): StockAdjustment[] => {
+    const { nextItems, adjustments, changed } = computeStockReconciliation(
+      itemsRef.current,
+      products,
+    );
+    if (changed) {
+      itemsRef.current = nextItems;
+      if (mountedRef.current) {
+        setItems(nextItems);
+      } else {
+        saveCart(nextItems);
       }
+    }
+    if (adjustments.length > 0 && mountedRef.current) {
+      setStockChanges(prev => mergeStockAdjustments(prev, adjustments));
+    }
+    return adjustments;
+  }, []);
 
-      if (changed) setItems(next);
-      return adjustments;
-    },
-    [items],
-  );
+  // Always hits uncached live stock and deduplicates concurrent in-flight syncs.
+  const syncStock = useCallback(async (): Promise<StockAdjustment[]> => {
+    if (itemsRef.current.length === 0) return [];
+    if (syncPromiseRef.current) return syncPromiseRef.current;
+
+    const promise = fetchAllProducts()
+      .then(products => reconcileStock(products))
+      .finally(() => {
+        syncPromiseRef.current = null;
+      });
+
+    syncPromiseRef.current = promise;
+    return promise;
+  }, [reconcileStock]);
+
+  // Automatically reconcile persisted localStorage cart items on app load so
+  // depleted items disappear from state, localStorage, and the nav badge right away.
+  useEffect(() => {
+    if (itemsRef.current.length === 0) return;
+    syncStock().catch(() => {});
+  }, [syncStock]);
 
   const itemCount = items.reduce((sum, i) => sum + i.quantity, 0);
   const total =
@@ -144,13 +173,28 @@ export function CartProvider({ children }: { children: ReactNode }) {
       items,
       itemCount,
       total,
+      stockChanges,
+      dismissStockChanges,
       addItem,
       updateQuantity,
       removeItem,
       clearCart,
       reconcileStock,
+      syncStock,
     }),
-    [items, itemCount, total, addItem, updateQuantity, removeItem, clearCart, reconcileStock],
+    [
+      items,
+      itemCount,
+      total,
+      stockChanges,
+      dismissStockChanges,
+      addItem,
+      updateQuantity,
+      removeItem,
+      clearCart,
+      reconcileStock,
+      syncStock,
+    ],
   );
 
   return (

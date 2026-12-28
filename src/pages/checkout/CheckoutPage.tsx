@@ -1,9 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import './CheckoutPage.css';
-import { useCart, type StockAdjustment } from '../../context/CartContext';
+import { useCart } from '../../context/CartContext';
 import { createOrder } from '../../api/orders';
-import { fetchAllProducts } from '../../api/products';
 import StockNotice from '../../components/ui/StockNotice';
 import {
   COUNTRY_CODES, DELIVERY_TYPES, getPaymentMethods,
@@ -49,7 +48,14 @@ export default function CheckoutPage() {
     title: 'Finalizar Pedido | Tokki Shop',
     noindex: true,
   });
-  const { items, total, clearCart, reconcileStock } = useCart();
+  const {
+    items,
+    total,
+    clearCart,
+    stockChanges,
+    dismissStockChanges,
+    syncStock,
+  } = useCart();
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState<CheckoutFormState>({
@@ -65,9 +71,21 @@ export default function CheckoutPage() {
   const [phoneError, setPhoneError] = useState('');
   const [cedulaError, setCedulaError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isVerifyingStock, setIsVerifyingStock] = useState(() => items.length > 0);
   const [toast, setToast] = useState<string | null>(null);
-  const [stockChanges, setStockChanges] = useState<StockAdjustment[]>([]);
   const toastTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    syncStock()
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setIsVerifyingStock(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [syncStock]);
 
   const showToast = (message: string) => {
     setToast(message);
@@ -149,13 +167,16 @@ export default function CheckoutPage() {
       return;
     }
 
-    // Reconcile against fresh stock BEFORE creating the order. If anything
-    // changed, block the submission and let the user review the adjustments.
+    if (stockChanges.length > 0) {
+      showToast('Ajustamos tu carrito según el stock actual. Revísalo antes de continuar.');
+      return;
+    }
+
+    // Reconcile against fresh uncached stock BEFORE creating the order. If
+    // anything changed, block submission until the user reviews the notice.
     try {
-      const products = await fetchAllProducts();
-      const changes = reconcileStock(products);
+      const changes = await syncStock();
       if (changes.length > 0) {
-        setStockChanges(changes);
         showToast('Ajustamos tu carrito según el stock actual. Revísalo antes de continuar.');
         return;
       }
@@ -164,8 +185,9 @@ export default function CheckoutPage() {
       return;
     }
 
-    // Create the order on the backend, then hand the id to the confirmation
-    // page (it fetches the fresh detail by id — no router state needed).
+    if (items.length === 0) return;
+
+    // Create the order on the backend, then hand the token to confirmation.
     setIsSubmitting(true);
     try {
       const tlf_num = `${selectedCountry.code}${normalizePhoneNumber(selectedCountry, formData.phone)}`;
@@ -188,6 +210,7 @@ export default function CheckoutPage() {
 
       if (!result.ok) {
         showToast(result.message);
+        void syncStock().catch(() => {});
         return;
       }
 
@@ -220,6 +243,9 @@ export default function CheckoutPage() {
         <div className="page-header">
           <h1 className="page-title">No hay productos</h1>
         </div>
+        {stockChanges.length > 0 && (
+          <StockNotice changes={stockChanges} onDismiss={dismissStockChanges} />
+        )}
         <button className="btn btn-primary" onClick={() => navigate(ROUTES.home)}>
           Volver a la tienda
         </button>
@@ -241,7 +267,7 @@ export default function CheckoutPage() {
       </div>
 
       {stockChanges.length > 0 && (
-        <StockNotice changes={stockChanges} onDismiss={() => setStockChanges([])} />
+        <StockNotice changes={stockChanges} onDismiss={dismissStockChanges} />
       )}
 
       <form onSubmit={handleSubmit} className="checkout-form stagger" noValidate>
@@ -269,8 +295,12 @@ export default function CheckoutPage() {
           total={total}
         />
 
-        <button type="submit" className="btn btn-primary btn-lg btn-block mt-md" disabled={isSubmitting}>
-          {isSubmitting ? 'Procesando…' : 'Confirmar pedido'}
+        <button
+          type="submit"
+          className="btn btn-primary btn-lg btn-block mt-md"
+          disabled={isSubmitting || isVerifyingStock}
+        >
+          {isSubmitting ? 'Procesando…' : isVerifyingStock ? 'Verificando stock…' : 'Confirmar pedido'}
         </button>
       </form>
 

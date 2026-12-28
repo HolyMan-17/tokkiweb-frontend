@@ -261,4 +261,52 @@ describe('CheckoutPage — reconciliación de stock antes de pagar', () => {
     expect(screen.getByRole('button', { name: /confirmar pedido/i })).toBeEnabled();
     expect(screen.queryByText('PEDIDO CONFIRMADO')).not.toBeInTheDocument();
   });
+
+  it('vacía el carrito y muestra StockNotice en la vista vacía cuando todo el stock está agotado al abrir checkout', async () => {
+    seedCartFor(2);
+    mockFetchAllProducts.mockResolvedValue([{ ...p1, qty_available: 0, in_stock: false }]);
+
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: /no hay productos/i })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/Ajustamos tu carrito/i);
+    expect(screen.getByText(/ya no está disponible/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /confirmar pedido/i })).not.toBeInTheDocument();
+    expect(mockCreateOrder).not.toHaveBeenCalled();
+    expect(JSON.parse(window.localStorage.getItem('tokki_cart_v1') ?? '[]')).toEqual([]);
+  });
+
+  it('bloquea el envío y limpia localStorage si el stock se agota mientras se llena el formulario', async () => {
+    seedCartFor(2);
+    mockFetchAllProducts
+      .mockResolvedValueOnce([p1])
+      .mockResolvedValueOnce([{ ...p1, qty_available: 0, in_stock: false }]);
+    const user = userEvent.setup();
+    renderPage();
+    await fillValidForm(user);
+
+    await user.click(screen.getByRole('button', { name: /confirmar pedido/i }));
+
+    expect(await screen.findByRole('heading', { name: /no hay productos/i })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/ya no está disponible/i);
+    expect(mockCreateOrder).not.toHaveBeenCalled();
+    expect(JSON.parse(window.localStorage.getItem('tokki_cart_v1') ?? '[]')).toEqual([]);
+  });
+
+  it('bloquea el envío si falla la verificación de stock al confirmar', async () => {
+    seedCartFor(2);
+    mockFetchAllProducts
+      .mockResolvedValueOnce([p1])
+      .mockRejectedValueOnce(new Error('network error'));
+    const user = userEvent.setup();
+    renderPage();
+    await fillValidForm(user);
+
+    await user.click(screen.getByRole('button', { name: /confirmar pedido/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /No pudimos verificar el stock\. Inténtalo de nuevo\./i,
+    );
+    expect(mockCreateOrder).not.toHaveBeenCalled();
+  });
 });

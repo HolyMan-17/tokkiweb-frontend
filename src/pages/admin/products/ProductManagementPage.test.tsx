@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import ProductManagementPage from './ProductManagementPage';
-import { fetchAllProducts, updateProduct } from '../../../api/products';
+import { fetchAllProducts, updateProduct, depleteAllStock } from '../../../api/products';
 import { exportProductsToCsv } from '../../../utils/exportProducts';
 import { AdminAuthContext } from '../../../components/auth/AdminAuthContext';
 import type { Product } from '../../../types';
@@ -12,6 +12,7 @@ vi.mock('../../../api/products', () => ({
   fetchAllProducts: vi.fn(),
   archiveProduct: vi.fn(),
   updateProduct: vi.fn(),
+  depleteAllStock: vi.fn(),
 }));
 
 vi.mock('../../../utils/exportProducts', async (importOriginal) => {
@@ -25,6 +26,7 @@ vi.mock('../../../utils/exportProducts', async (importOriginal) => {
 const mockFetchAllProducts = vi.mocked(fetchAllProducts);
 const mockExportProductsToCsv = vi.mocked(exportProductsToCsv);
 const mockUpdateProduct = vi.mocked(updateProduct);
+const mockDepleteAllStock = vi.mocked(depleteAllStock);
 
 const MOCK_PRODUCTS: Product[] = [
   {
@@ -96,6 +98,7 @@ beforeEach(() => {
   mockFetchAllProducts.mockReset();
   mockFetchAllProducts.mockResolvedValue(MOCK_PRODUCTS);
   mockExportProductsToCsv.mockReset();
+  mockDepleteAllStock.mockReset();
   mockUpdateProduct.mockReset();
 });
 
@@ -494,6 +497,81 @@ describe('ProductManagementPage — Stepper rápido de stock', () => {
 
     expect(await screen.findByText('Error al guardar stock')).toBeInTheDocument();
     expect(within(card).getByText('10')).toBeInTheDocument();
+  });
+
+  it('abre el diálogo de confirmación al hacer clic en Agotar stock y no ejecuta nada al cancelar', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText('Bálsamo Labial Fresa');
+
+    const depleteBtn = screen.getByRole('button', { name: /agotar stock/i });
+    expect(depleteBtn).toBeEnabled();
+    await user.click(depleteBtn);
+
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('¿Agotar todo el inventario?')).toBeInTheDocument();
+    expect(within(dialog).getByText(/4 con stock disponible/i)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: /volver/i }));
+    expect(mockDepleteAllStock).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('llama a depleteAllStock, recarga productos y muestra toast al confirmar', async () => {
+    const user = userEvent.setup();
+    mockDepleteAllStock.mockResolvedValue({
+      ok: true,
+      data: { updated_count: 3 },
+    });
+
+    renderPage();
+    await screen.findByText('Bálsamo Labial Fresa');
+    const callsBefore = mockFetchAllProducts.mock.calls.length;
+
+    await user.click(screen.getByRole('button', { name: /agotar stock/i }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /sí, agotar todo/i }));
+
+    await waitFor(() => {
+      expect(mockDepleteAllStock).toHaveBeenCalledTimes(1);
+    });
+    expect(mockDepleteAllStock).toHaveBeenCalledWith(
+      expect.objectContaining({ getToken: expect.any(Function) }),
+    );
+    await waitFor(() => {
+      expect(mockFetchAllProducts.mock.calls.length).toBeGreaterThan(callsBefore);
+    });
+    expect(await screen.findByText('Stock agotado en 3 productos')).toBeInTheDocument();
+  });
+
+  it('muestra un toast de error si depleteAllStock falla', async () => {
+    const user = userEvent.setup();
+    mockDepleteAllStock.mockResolvedValue({
+      ok: false,
+      message: 'No tienes permisos para agotar el inventario',
+    });
+
+    renderPage();
+    await screen.findByText('Bálsamo Labial Fresa');
+
+    await user.click(screen.getByRole('button', { name: /agotar stock/i }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /sí, agotar todo/i }));
+
+    expect(
+      await screen.findByText('No tienes permisos para agotar el inventario'),
+    ).toBeInTheDocument();
+  });
+
+  it('deshabilita Agotar stock cuando todos los productos ya tienen stock 0', async () => {
+    mockFetchAllProducts.mockResolvedValue(
+      MOCK_PRODUCTS.map(p => ({ ...p, qty_available: 0, in_stock: false })),
+    );
+
+    renderPage();
+    await screen.findByText('Bálsamo Labial Fresa');
+
+    expect(screen.getByRole('button', { name: /agotar stock/i })).toBeDisabled();
   });
 });
 
